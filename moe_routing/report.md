@@ -1,6 +1,10 @@
 # Grouped／biased MoE routing TTIR 优化
 
-## 顶层文件与复现
+## TTIR 配置与复现
+
+**[按 shape 查全部基线和优化 TTIR](ttir/README.md)**。30 个 shape 的组分数与专家选择分两个阶段，索引同时列出调优时尝试的 8-warps 基线。
+
+### 顶层代表样例
 
 E=256、4 warps，例如 16 tokens。顶层展示 stage1 的组分数计算；完整运行还包括 stage2 的组和专家选择。
 

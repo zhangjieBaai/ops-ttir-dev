@@ -10,10 +10,13 @@
 ├── baseline.ttir
 ├── optimized.ttir
 ├── report.md
+├── ttir/                 # 多配置或多阶段算子的全部分组及 shape 索引
 └── tmp/
 ```
 
-前三个文件是指向本算子归档文件的相对符号链接。`report.md` 开头列出所选 kernel、适用的 shape 或配置族、文件来源和 SHA256。多阶段、多配置算子还提供完整映射。`tmp/` 保存冻结输入、上游快照、脚本、历轮候选、原始计时和可再生成的编译产物。复现实验时保留整个目录。
+前三个文件是指向本算子归档文件的相对符号链接。`report.md` 开头列出所选 kernel、适用的 shape 或配置族、文件来源和 SHA256。多配置或多阶段算子的顶层两份 TTIR 仅作为示例。查看完整基线时打开该算子的 `ttir/README.md`，按 shape 找到实际使用的配置和 kernel。`tmp/` 保存冻结输入、上游快照、脚本、历轮候选、原始计时和可再生成的编译产物。复现实验时保留整个目录。
+
+**分组 TTIR 快速入口**：[MM](mm/ttir/README.md)（31 个 shape、6 个 autotune 获选配置族）、[Mean](mean/ttir/README.md)（26 组）、[LogSumExp](logsumexp/ttir/README.md)（29 组）、[Sum](sum/ttir/README.md)（两阶段共 39 份基线）、[LayerNorm dX](layer_norm_backward_dx/ttir/README.md)（5 组）、[INT4 GEMM](int4_gemm/ttir/README.md)、[MoE routing](moe_routing/ttir/README.md)、[Norm＋量化](norm_quant/ttir/README.md)、[Attention dK/dV](attention_dkdv/ttir/README.md)、[Partial Top-K](partial_topk/ttir/README.md)。Vector Add、LayerNorm 前向和 VarMean 的报告矩阵各使用一份基线，可直接查看顶层文件。
 
 基础算子报告：[Vector Add](vector_add/report.md)、[LayerNorm 前向](layer_norm/report.md)、[LayerNorm 反向 dX](layer_norm_backward_dx/report.md)、[MM](mm/report.md)、[Mean](mean/report.md)、[VarMean](var_mean/report.md)、[Sum](sum/report.md)、[LogSumExp](logsumexp/report.md)。五个复杂算子的报告见下表。
 

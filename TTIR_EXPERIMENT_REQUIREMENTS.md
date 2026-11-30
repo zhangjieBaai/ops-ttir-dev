@@ -241,6 +241,7 @@ CUDA graph replay 计时不包含 Python launch、输出分配、编译或加载
 ├── baseline.ttir              # 报告所述配置和阶段的基线
 ├── optimized.ttir             # 对应的最终选择
 ├── report.md                  # 来源、优化、精度、性能与适用范围
+├── ttir/                     # 多配置或多阶段实验的全部组与 shape 索引
 └── tmp/
     ├── scripts/               # 导出、编译、验证、计时入口及依赖
     ├── manifests/             # 冻结配置与映射
@@ -251,7 +252,7 @@ CUDA graph replay 计时不包含 Python launch、输出分配、编译或加载
     └── artifacts/             # 可再生成的 TTGIR/LLVM/PTX/cubin
 ```
 
-各实验按需要保留上述子目录。轮次自带的脚本、IR、清单及结果保存在同一轮的子树中。多配置实验在 `report.md` 中给出顶层配对的 SHA256、形状、阶段和完整映射；复现时按实际 shape 选择。若基线和优化的启动序列不同，报告注明两侧的完整启动序列及计时范围。
+各实验按需要保留上述子目录。轮次自带的脚本、IR、清单及结果保存在同一轮的子树中。多配置实验在 `ttir/README.md` 中逐 shape 列出对应的基线与选定版本，并链接每个阶段的 TTIR。顶层配对的 SHA256、形状和阶段见 `report.md`。不同 ABI 的基线单独标明；即使两个 shape 的 TTIR 字节相同，也保留各自的编译配置映射。若基线和优化的启动序列不同，报告注明两侧的完整启动序列及计时范围。
 
 在仓库根目录运行历史入口，选择空闲 GPU：
 

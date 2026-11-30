@@ -1,6 +1,10 @@
 # MM TTIR 优化
 
-## 顶层文件与复现
+## TTIR 配置与复现
+
+**[按 shape 查全部基线和优化 TTIR](ttir/README.md)**。31 个方阵 shape 通过 autotune 选出 6 个配置族，每组分别列出原教程和 host descriptor 实验的基线。
+
+### 顶层代表样例
 
 以 M=N=K=1024 所在配置族为例。源码是原教程；此处的 baseline 在原始 TTIR 上增加与候选匹配的 host descriptor ABI，优化采用该组实际选中的 host_pid。31 点表使用 host_pid 对照，部署研究入口另按族选择；racecheck 限制见下文。
 

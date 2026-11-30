@@ -1,6 +1,10 @@
 # Residual RMSNorm＋动态 INT8 TTIR 优化
 
-## 顶层文件与复现
+## TTIR 配置与复现
+
+**[按 shape 查全部基线和优化 TTIR](ttir/README.md)**。30 个 shape 配置分别保留基线与最终选择。
+
+### 顶层代表样例
 
 rows=1、N=257，8 warps；源文件是用于实验的融合研究基线。
 

@@ -12,4 +12,4 @@
 
 - 每次主实验先运行 `verify_pipeline.py`：baseline.ttir 与 optimized.ttir 同用 Triton 3.7.0 原生后端，baseline 的 LLVM/PTX/cubin 必须与教程源码路径一致。禁止混入独立 llc 路径。`common.compile_ir` 会拒绝系统环境、FlagTree/FlagPrism 或错误 Triton 版本。
 
-- 每项实验顶层保留 `original_triton.py`、`baseline.ttir`、`optimized.ttir` 和 `report.md`。脚本与原始证据放入 `tmp/`。多配置或多阶段时，在报告中注明代表组和完整映射。归档脚本使用仓库根目录的 `./replay.sh` 复现。
+- 每项实验顶层保留 `original_triton.py`、`baseline.ttir`、`optimized.ttir` 和 `report.md`。脚本与原始证据放入 `tmp/`。多配置或多阶段时，按冻结清单在算子目录的 `ttir/` 中展示各组及各阶段，`ttir/README.md` 列出 shape 对应的实际文件。顶层配对仅作代表样例，报告须链接完整索引。归档脚本使用仓库根目录的 `./replay.sh` 复现。

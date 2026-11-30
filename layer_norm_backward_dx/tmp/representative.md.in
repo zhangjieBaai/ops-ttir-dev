@@ -1,4 +1,8 @@
-## 顶层文件与复现
+## TTIR 配置与复现
+
+**[按 shape 查全部基线和优化 TTIR](ttir/README.md)**。30 个 shape 按 BLOCK 分为 5 个基线组。
+
+### 顶层代表样例
 
 仅 dX，M=4096、N=1024、BLOCK=1024；其他 BLOCK 族各自保留配对。
 

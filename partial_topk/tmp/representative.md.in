@@ -1,4 +1,8 @@
-## 顶层文件与复现
+## TTIR 配置与复现
+
+**[按 shape 查全部基线和优化 TTIR](ttir/README.md)**。30 个 shape 均索引 local、merge 两个阶段的基线与最终选择。
+
+### 顶层代表样例
 
 rows=1、N=65536、K=8。顶层展示第二阶段 merge；完整运行还要先执行 local。源文件含两个阶段。
 
