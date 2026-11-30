@@ -6,11 +6,11 @@
 
 | 任务 | 最终候选/范围 | 主测几何均值 | 独立复测 | 报告 |
 |---|---|---:|---:|---|
-| INT4反量化+GEMM | scalar_unsigned_v1，7点 | 1.0948× | 1.0958× | [INT4](../int4_gemm/report_round1.md) |
-| Grouped/biased MoE routing | membership，8点 | 1.1502× | 1.1502× | [MoE](../moe_routing/report_round1.md) |
-| Residual RMSNorm+动态INT8 | stream_v1，8点 | 1.0548× | 1.0521× | [Norm+量化](../norm_quant/report_round1.md) |
-| Attention backward dK/dV | r1_dv_late，D64的6点 | 1.1241× | 1.1214× | [Attention](../attention_dkdv/report_round1.md) |
-| 大N partial Top-K | ordered_carry_v3，6点 | 1.0827× | 1.0816× | [Top-K](../partial_topk/report_round1.md) |
+| INT4反量化+GEMM | scalar_unsigned_v1，7点 | 1.0948× | 1.0958× | [INT4](../int4_gemm/tmp/history/report_round1.md) |
+| Grouped/biased MoE routing | membership，8点 | 1.1502× | 1.1502× | [MoE](../moe_routing/tmp/history/report_round1.md) |
+| Residual RMSNorm+动态INT8 | stream_v1，8点 | 1.0548× | 1.0521× | [Norm+量化](../norm_quant/tmp/history/report_round1.md) |
+| Attention backward dK/dV | r1_dv_late，D64的6点 | 1.1241× | 1.1214× | [Attention](../attention_dkdv/tmp/history/report_round1.md) |
+| 大N partial Top-K | ordered_carry_v3，6点 | 1.0827× | 1.0816× | [Top-K](../partial_topk/tmp/history/report_round1.md) |
 
 Attention共测12点，D128未获得稳定收益，保留baseline；表中D64数值不能冒充全12点收益。Norm最差点复测0.9859×，保留该小幅回退，未用逐shape择优抹去。MoE的4096×512点约1.379×；INT4文章代表点M16/K4096/N4096约1.149×/1.147×，M128/K4096/N11008约1.095×/1.095×。完整逐点时间在分报告。
 

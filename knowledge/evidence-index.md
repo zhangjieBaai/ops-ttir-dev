@@ -68,7 +68,7 @@
 
 主测 rep=20ms，独立复测 rep=10ms。最差主测 shape 为 (4096,14336)，对 baseline 配对加速比中位数 1.1667×；parent 最差为 (4096,5120) / 1.1766×。相对 baseline 全部中位数改善不等于相对 parent 逐点改善。
 
-选择记录：[`selection.json`](../layer_norm/results/round2/selection.json)，主测 SHA256 `baefd9852f18f9cf85ef5e3ec6b78f16ccd267b261441988c9f643d2f5e69b4c`。`provenance.json` 明确旧 `optimized` 标签指第一轮 parent，后续别名晋升不能改变历史样本身份。最终版数值验证哈希见 `accuracy_finalists.json` 与 `boundary_accuracy.json`；这些是已有记录的核对，本次知识探针没有重跑 LayerNorm 完整性能或 sanitizer。
+选择记录：[`selection.json`](../layer_norm/tmp/results/round2/selection.json)，主测 SHA256 `baefd9852f18f9cf85ef5e3ec6b78f16ccd267b261441988c9f643d2f5e69b4c`。`provenance.json` 明确旧 `optimized` 标签指第一轮 parent，后续别名晋升不能改变历史样本身份。最终版数值验证哈希见 `accuracy_finalists.json` 与 `boundary_accuracy.json`；这些是已有记录的核对，本次知识探针没有重跑 LayerNorm 完整性能或 sanitizer。
 
 ### 第二轮经验复盘入口
 
@@ -86,7 +86,7 @@
 
 ### 第二轮最终候选 NCU（C级机制线索）
 
-来源：[`ncu_finalists_summary.json`](../layer_norm/results/round2/ncu_finalists_summary.json)，原始 `.ncu-rep` 与CSV在同目录；base clock、cache-control=all。`optimized`标签为第一轮parent。
+来源：[`ncu_finalists_summary.json`](../layer_norm/tmp/results/round2/ncu_finalists_summary.json)，原始 `.ncu-rep` 与CSV在同目录；base clock、cache-control=all。`optimized`标签为第一轮parent。
 
 | N | parent / mixed NCU µs | parent / mixed 实际occupancy | parent / mixed DRAM Tbyte/s |
 |---:|---:|---:|---:|
@@ -180,7 +180,7 @@ CTA/SM 由 `cuOccupancyMaxActiveBlocksPerMultiprocessor` 实测，非手算。
 
 ## MM 基线证据
 
-以下为已归档的15点单配置阶段，不代表当前六组基线或优化状态。路径相对本仓库根目录。历史报告为 [`setup_attempts/v2/baseline_report.md`](../mm/setup_attempts/v2/baseline_report.md)，原始记录在 `mm/results/runs/baseline_20261118T124859Z_Vh0qLn/`。当前六组基线见 [`mm/baseline_report.md`](../mm/baseline_report.md)。
+以下为已归档的15点单配置阶段，不代表当前六组基线或优化状态。路径相对本仓库根目录。历史报告为 [`setup_attempts/v2/baseline_report.md`](../mm/tmp/setup_attempts/v2/baseline_report.md)，原始记录在 `mm/results/runs/baseline_20261118T124859Z_Vh0qLn/`。当前六组基线见 [`mm/baseline_report.md`](../mm/tmp/history/baseline_report.md)。
 
 | 事实 | 已有证据与范围 | 不支持的推论 |
 |---|---|---|
@@ -199,20 +199,20 @@ CTA/SM 由 `cuOccupancyMaxActiveBlocksPerMultiprocessor` 实测，非手算。
 
 | 结论 | 数字或范围 | 等级 | 原始证据 |
 |---|---|---|---|
-| 改动内容 | 5处divsi→divui、4处remsi→remui，其余TTIR不变 | C，静态差异 | [baseline](../mm/ir/bm128_bn32_bk64_g8_w4_s4/baseline.ttir)、[optimized](../mm/ir/bm128_bn32_bk64_g8_w4_s4/optimized.ttir)；[选择哈希](../mm/results/round1_selection.json) |
-| 所属3点主测 | 384³/512³/640³，7轮/点；几何1.050996625×，95%区间[1.049417554, 1.051658295] | A，仅此组完整3点 | [full.json](../mm/results/runs/mm_opt_r1_20261118/full.json)：对应records及summary |
-| 独立进程复测 | 同3点，seed123，5轮/点；几何1.050697060×，95%区间[1.049259904, 1.051455595] | A，仅此组完整3点 | [repeat.json](../mm/results/runs/mm_opt_r1_20261118/repeat.json)：对应records及summary |
-| 数值正确性 | seed42/123各28项全部通过；native FP16最大绝对误差0 | 按实际覆盖记录PASS | [check/summary.json](../mm/results/runs/mm_opt_r1_20261118/check/summary.json)、[repeat_check/summary.json](../mm/results/runs/mm_opt_r1_20261118/repeat_check/summary.json)：该组r1_unsigned.accuracy |
-| 最终内存/同步检查 | 该组memcheck/racecheck各10项通过；整次日志0 errors/0 hazards | 按工具范围记录PASS | [memcheck记录](../mm/results/runs/mm_opt_r1_20261118/memcheck_accuracy.json)、[racecheck记录](../mm/results/runs/mm_opt_r1_20261118/racecheck_accuracy.json)及同目录工具log |
+| 改动内容 | 5处divsi→divui、4处remsi→remui，其余TTIR不变 | C，静态差异 | [baseline](../mm/tmp/ir/bm128_bn32_bk64_g8_w4_s4/baseline.ttir)、[optimized](../mm/tmp/ir/bm128_bn32_bk64_g8_w4_s4/optimized.ttir)；[选择哈希](../mm/tmp/results/round1_selection.json) |
+| 所属3点主测 | 384³/512³/640³，7轮/点；几何1.050996625×，95%区间[1.049417554, 1.051658295] | A，仅此组完整3点 | [full.json](../mm/tmp/results/runs/mm_opt_r1_20261118/full.json)：对应records及summary |
+| 独立进程复测 | 同3点，seed123，5轮/点；几何1.050697060×，95%区间[1.049259904, 1.051455595] | A，仅此组完整3点 | [repeat.json](../mm/tmp/results/runs/mm_opt_r1_20261118/repeat.json)：对应records及summary |
+| 数值正确性 | seed42/123各28项全部通过；native FP16最大绝对误差0 | 按实际覆盖记录PASS | [check/summary.json](../mm/tmp/results/runs/mm_opt_r1_20261118/check/summary.json)、[repeat_check/summary.json](../mm/tmp/results/runs/mm_opt_r1_20261118/repeat_check/summary.json)：该组r1_unsigned.accuracy |
+| 最终内存/同步检查 | 该组memcheck/racecheck各10项通过；整次日志0 errors/0 hazards | 按工具范围记录PASS | [memcheck记录](../mm/tmp/results/runs/mm_opt_r1_20261118/memcheck_accuracy.json)、[racecheck记录](../mm/tmp/results/runs/mm_opt_r1_20261118/racecheck_accuracy.json)及同目录工具log |
 | 资源 | baseline/candidate均72 registers、0 spills、81920 bytes shared | C | check/summary.json中对应artifacts；full.json的resources |
-| 其他组反例 | 32×64×32：0.97919×；64×128×64：0.94719×；128×128×32：0.87402× | B，初筛 | [screen.json](../mm/results/runs/mm_opt_r1_20261118/screen.json)：各组r1_unsigned，必须同时看逐点valid标记 |
-| 最终选择与限制 | 仅1组候选，5组baseline fallback；全31点收益不确定 | 不授予全域A级性能结论 | [round1_selection.json](../mm/results/round1_selection.json)、[outcome.json](../mm/results/runs/mm_opt_r1_20261118/outcome.json)、[报告](../mm/report_round1.md) |
+| 其他组反例 | 32×64×32：0.97919×；64×128×64：0.94719×；128×128×32：0.87402× | B，初筛 | [screen.json](../mm/tmp/results/runs/mm_opt_r1_20261118/screen.json)：各组r1_unsigned，必须同时看逐点valid标记 |
+| 最终选择与限制 | 仅1组候选，5组baseline fallback；全31点收益不确定 | 不授予全域A级性能结论 | [round1_selection.json](../mm/tmp/results/round1_selection.json)、[outcome.json](../mm/tmp/results/runs/mm_opt_r1_20261118/outcome.json)、[报告](../mm/tmp/history/report_round1.md) |
 
 计时口径为预分配输出的 CUDA graph kernel 时间，rep=20ms，同轮随机baseline/candidate顺序；未锁定/核实锁频，无主动cache flush。区间是对保存配对轮次的条件bootstrap，不覆盖选择偏差或所有跨进程误差。PTX符号处理变化是静态线索，不将其升级为逐条指令的因果归因；精确TTIR/cubin/编译产物hash以原始记录和选择文件为准。
 
 ## KernelForge 知识核查
 
-本轮运行目录：[`ttir-knowledge-20261118`](../../KernelForge-workspace/runs/ttir-knowledge-20261118/)。代码为 [`verify_claims.py`](verify_claims.py)，冻结 venv、官方 Triton 3.7.0、SM90、物理 GPU0（UUID `GPU-cc248ebf-79d0-42d7-da65-99d1ef6f4ed1`）。独立 FP32 探针只验证能力与数值现象，**不增加 LayerNorm 候选，不产生新算子性能收益**。
+本轮运行目录：[`ttir-knowledge-20261118`](../../KernelForge-workspace/runs/ttir-knowledge-20261118)。代码为 [`verify_claims.py`](verify_claims.py)，冻结 venv、官方 Triton 3.7.0、SM90、物理 GPU0（UUID `GPU-cc248ebf-79d0-42d7-da65-99d1ef6f4ed1`）。独立 FP32 探针只验证能力与数值现象，**不增加 LayerNorm 候选，不产生新算子性能收益**。
 
 | 核查 | 结论 | 证据 |
 |---|---|---|

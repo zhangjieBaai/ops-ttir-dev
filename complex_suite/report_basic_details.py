@@ -155,12 +155,15 @@ SPECS = {
 
 
 def load(spec):
-    path = ROOT / spec["path"]
+    from complex_suite.report_layout import evidence_path
+
+    path = evidence_path(spec["path"])
     data = json.loads(path.read_text())
     records = data["records"]
     sources = {spec["path"]: hashlib.sha256(path.read_bytes()).hexdigest()}
     if spec["candidate"] == "host_pid":
-        patch_path = ROOT / "mm/host_allshape_v1/results/repair_main.json"
+        patch_name = "mm/host_allshape_v1/results/repair_main.json"
+        patch_path = evidence_path(patch_name)
         patch = json.loads(patch_path.read_text())
         replacements = {
             (r["family"], r["name"], tuple(r["shape"])): r for r in patch["records"]
@@ -169,9 +172,7 @@ def load(spec):
             replacements.get((r["family"], r["name"], tuple(r["shape"])), r)
             for r in records
         ]
-        sources[str(patch_path.relative_to(ROOT))] = hashlib.sha256(
-            patch_path.read_bytes()
-        ).hexdigest()
+        sources[patch_name] = hashlib.sha256(patch_path.read_bytes()).hexdigest()
     rows = []
     invalid_controls = {
         tuple(r["shape"])
@@ -219,6 +220,8 @@ def load(spec):
 
 
 def write_basics():
+    from complex_suite.report_layout import evidence_path, operator_dir, publish
+
     sections, metadata = [], []
     for op, spec in SPECS.items():
         rows, sources = load(spec)
@@ -271,7 +274,7 @@ def write_basics():
 
         section = public_section(op, "\n".join(lines))
         sections.append(section)
-        folder = ROOT / op
+        folder = operator_dir(op)
         local = re.sub(
             r"\]\(([^)]+)\)",
             lambda m: (
@@ -281,7 +284,7 @@ def write_basics():
             ),
             section,
         )
-        (folder / "report.md").write_text(local)
+        publish(op, local)
         result = dict(
             operator=op,
             evidence_grade=grade,
@@ -290,7 +293,7 @@ def write_basics():
             rows=rows,
             sources=sources,
         )
-        (folder / "report_details.json").write_text(
+        evidence_path(f"{op}/report_details.json").write_text(
             json.dumps(result, indent=2, ensure_ascii=False) + "\n"
         )
         metadata.append(result)

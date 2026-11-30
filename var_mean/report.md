@@ -1,5 +1,19 @@
 # var_mean TTIR 优化
 
+## 顶层文件与复现
+
+连续 FP32 行归约，固定 BLOCK_N=1024；所选 candidate 和输入范围见选择记录。
+
+| 文件 | 冻结来源 | SHA256 |
+|---|---|---|
+| [original_triton.py](original_triton.py) | [tutorial.py](tmp/scripts/tutorial.py) | `66a1ccfdc059536f3a0bc7630242b59079393a59eab8826e6d1d8ae42078c83d` |
+| [baseline.ttir](baseline.ttir) | [ir/baseline.ttir](tmp/ir/baseline.ttir) | `15298caf68470c10aa3d4e7dda94c5322d4c7c4091778622a6ed01faed06ef09` |
+| [optimized.ttir](optimized.ttir) | [ir/optimized.ttir](tmp/ir/optimized.ttir) | `ff67d1986de9c57d7aa1a33f4ddf908757e43799484e9585a882355cdac72301` |
+
+完整配置、阶段及选择依据见 [baseline.json](tmp/manifests/baseline.json)、[selection.json](tmp/manifests/selection.json)。
+精度、计时与复现命令见[实验说明](tmp/history/README.md)。在仓库根目录用 `./replay.sh <原命令及参数>` 执行其中的历史命令。
+
+
 来源：FlagGems 的方差与均值行归约实现。固定 BLOCK_N=1024，保留 int64 行索引语义。基线采用先求均值、再求中心化平方和的两遍算法；两版经相同 Triton 原生后端编译。 上游源码：[VarMean](https://github.com/flagos-ai/FlagGems/blob/ef8aea78fed8321c3e02a15bf31e847cd0579e4f/src/flag_gems/ops/var_mean.py)（链接固定到实验使用版本）。
 
 环境：官方Triton3.7.0/H100，连续FP32输入输出、最后一维按行归约，4 warps / 3 stages / 1 CTA。M∈{1,17,128,1024,4096}，N∈{128,512,1040,4096,8192,16384}，correction=1，7轮20ms。预分配CUDA graph设备时间，不含分配、编译和CPU launch。

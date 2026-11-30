@@ -12,11 +12,11 @@
 
 | 算子 | 点数 | 最终版本 | 相对第二轮：主测／复测 | 相对原始baseline：主测／复测 |
 |---|---:|---|---:|---:|
-| [INT4 反量化＋GEMM](../int4_gemm/multiround/report.md) | 30 | r3/group128 | 1.030287×／1.030268× | 2.518282×／2.517380× |
-| [Grouped／biased MoE](../moe_routing/multiround/report.md) | 30 | r5/pair_integer_constants | 1.072442×／1.071690× | 1.507532×／1.507741× |
-| [Norm＋动态 INT8](../norm_quant/multiround/report.md) | 30 | 第二轮版本 | 1.000044×／1.000204× | 1.433824×／1.435725× |
-| [Attention dK／dV](../attention_dkdv/multiround/report.md) | 32 | 保留第二轮分组选择 | 1.000197×／1.000010× | 1.759292×／1.759590× |
-| [大 N partial Top-K](../partial_topk/multiround/report.md) | 30 | r5/contract | 1.022419×／1.022347× | 1.232721×／1.232306× |
+| [INT4 反量化＋GEMM](../int4_gemm/tmp/multiround/report.md) | 30 | r3/group128 | 1.030287×／1.030268× | 2.518282×／2.517380× |
+| [Grouped／biased MoE](../moe_routing/tmp/multiround/report.md) | 30 | r5/pair_integer_constants | 1.072442×／1.071690× | 1.507532×／1.507741× |
+| [Norm＋动态 INT8](../norm_quant/tmp/multiround/report.md) | 30 | 第二轮版本 | 1.000044×／1.000204× | 1.433824×／1.435725× |
+| [Attention dK／dV](../attention_dkdv/tmp/multiround/report.md) | 32 | 保留第二轮分组选择 | 1.000197×／1.000010× | 1.759292×／1.759590× |
+| [大 N partial Top-K](../partial_topk/tmp/multiround/report.md) | 30 | r5/contract | 1.022419×／1.022347× | 1.232721×／1.232306× |
 
 保留parent时使用本轮实际测得的parent耗时，接近1的anchor比值是重复计时波动，不是新收益。Attention完整32点包含D64和D128；独立复测相对原baseline分别为D64的1.126879×（16点）和D128的2.747550×（16点）。这些结果均在SM1200MHz下测得，不能与旧自动频率实验的绝对时间混用。
 

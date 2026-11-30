@@ -218,16 +218,18 @@ def subset(shape, scope):
 
 
 def load_runs(op, spec, evidence):
-    summary_path = ROOT / evidence["summary_path"]
+    from complex_suite.report_layout import evidence_path
+
+    summary_path = evidence_path(evidence["summary_path"])
     assert sha(summary_path) == evidence["summary_sha256"]
     summary = read(summary_path)
     for name, expected in summary.get(
         "sources", summary.get("source_sha256", {})
     ).items():
-        assert sha(ROOT / op / name) == expected, (op, name)
+        assert sha(evidence_path(Path(op) / name)) == expected, (op, name)
     runs = []
     for name in spec["paths"]:
-        raw = read(ROOT / name)
+        raw = read(evidence_path(name))
         assert raw.get("passed", True) and raw.get("aa_passed", True)
         rows = {}
         for row in raw.get("points", raw.get("records", [])):
@@ -262,6 +264,8 @@ def ratios(rows, before, after, scope="全部30点"):
 
 
 def render(op, spec, evidence):
+    from complex_suite.report_layout import evidence_path
+
     runs = load_runs(op, spec, evidence)
     speeds = [ratios(r, "baseline", "final") for r in runs]
     averages = [
@@ -361,7 +365,7 @@ def render(op, spec, evidence):
         averages=dict(main=averages[0], repeat=averages[1]),
         shapes=details,
         methods=methods,
-        sources={p: sha(ROOT / p) for p in spec["paths"]},
+        sources={p: sha(evidence_path(p)) for p in spec["paths"]},
     )
     return single_section(op, spec, runs[0]), data
 
@@ -446,6 +450,8 @@ def write_operator(op, evidence=None):
             ]
             if x["operator"] == op
         )
+    from complex_suite.report_layout import evidence_path, publish
+
     section, data = render(op, CONFIG[op], evidence)
     # Sections link from the repository root; standalone reports use relative links.
     local = re.sub(
@@ -453,8 +459,8 @@ def write_operator(op, evidence=None):
         lambda m: m[0] if m[1].startswith("https://") else "](" + "../" + m[1] + ")",
         section,
     )
-    (ROOT / op / "report.md").write_text(local)
-    (ROOT / op / "report_details.json").write_text(
+    publish(op, local)
+    evidence_path(f"{op}/report_details.json").write_text(
         json.dumps(public_data(data), indent=2, ensure_ascii=False) + "\n"
     )
     return section, data

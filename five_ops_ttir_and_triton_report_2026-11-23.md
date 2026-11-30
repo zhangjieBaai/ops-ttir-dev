@@ -69,17 +69,17 @@ INT4新增固定GROUP128除法转右移；MoE新增双值top2归约与整数常�
 
 | 算子 | TTIR 优化报告 | Triton 源码回写报告 |
 |---|---|---|
-| INT4 反量化＋GEMM | [原始报告](int4_gemm/report_round1.md) | [源码回写实测](int4_gemm/source_port/report.md) |
-| Grouped／biased MoE routing | [原始报告](moe_routing/report_round1.md) | [源码回写实测](moe_routing/source_port/report.md) |
-| Norm＋动态 INT8 | [原始报告](norm_quant/report_round1.md) | [源码回写实测](norm_quant/source_port/report.md) |
-| Attention backward dK／dV | [原始报告](attention_dkdv/report_round1.md) | [源码回写实测](attention_dkdv/source_port/report.md) |
-| 大 N partial Top-K | [原始报告](partial_topk/report_round1.md) | [源码回写实测](partial_topk/source_port/report.md) |
+| INT4 反量化＋GEMM | [原始报告](int4_gemm/tmp/history/report_round1.md) | [源码回写实测](int4_gemm/tmp/source_port/report.md) |
+| Grouped／biased MoE routing | [原始报告](moe_routing/tmp/history/report_round1.md) | [源码回写实测](moe_routing/tmp/source_port/report.md) |
+| Norm＋动态 INT8 | [原始报告](norm_quant/tmp/history/report_round1.md) | [源码回写实测](norm_quant/tmp/source_port/report.md) |
+| Attention backward dK／dV | [原始报告](attention_dkdv/tmp/history/report_round1.md) | [源码回写实测](attention_dkdv/tmp/source_port/report.md) |
+| 大 N partial Top-K | [原始报告](partial_topk/tmp/history/report_round1.md) | [源码回写实测](partial_topk/tmp/source_port/report.md) |
 
 下文收录五份 TTIR 优化详细报告。各报告中的原轮次性能保留其原始测量口径，不能与上表的源码回写轮次混算；原文的相对链接已调整为相对于本文件。
 
 ## 1. INT4 反量化＋GEMM
 
-来源：[int4_gemm/report_round1.md](int4_gemm/report_round1.md)。
+来源：[int4_gemm/report_round1.md](int4_gemm/tmp/history/report_round1.md)。
 
 **最终选择 `scalar_unsigned_v1`：冻结 7 点矩阵的配对加速比几何均值为
 1.094808×，独立进程复测 1.095816×；最差点分别为 1.063898× / 1.068932×。**
@@ -90,22 +90,22 @@ INT4新增固定GROUP128除法转右移；MoE新增双值top2归约与整数常�
 
 来源为 FlagGems commit `ef8aea78fed8321c3e02a15bf31e847cd0579e4f` 的
 `_weight_int4pack_mm_with_scales_and_zeros.py`。原始快照在
-[upstream/source.py.snapshot](int4_gemm/upstream/source.py.snapshot)，冻结提取版
-[tutorial.py](int4_gemm/tutorial.py) 保留设备函数的完整计算语句，仅去掉 `libentry`、主机包装与
+[upstream/source.py.snapshot](int4_gemm/tmp/upstream/source.py.snapshot)，冻结提取版
+[tutorial.py](int4_gemm/tmp/scripts/tutorial.py) 保留设备函数的完整计算语句，仅去掉 `libentry`、主机包装与
 FlagGems 依赖，将 `tle.program_id` 绑定到 upstream `tl.program_id`。
-源码哈希、提取说明与每点配置在 [baseline.json](int4_gemm/baseline.json)。
+源码哈希、提取说明与每点配置在 [baseline.json](int4_gemm/tmp/manifests/baseline.json)。
 
 基线已经融合 INT4 nibble 解包、groupwise 反量化与 Tensor Core dot。
 没有以显存完整反量化后再 GEMM 作为唯一基线。按预定的四组 tile 配置逐点筛选并冻结；
 这是有限配置调优，不能称全面调优或最强库基线。FP16 输入/输出、FP32 反量化中间计算
 及累积，group=128，连续 packed `[N,K/2]` uint8，低 nibble 是偶 K。
-具体支持域与数值容差见 [optimization_plan.md](int4_gemm/optimization_plan.md)。
+具体支持域与数值容差见 [optimization_plan.md](int4_gemm/tmp/history/optimization_plan.md)。
 
 优化只修改导出的 TTIR；输入、ABI、grid、完整后端 options、launch 和计时完全匹配。
 冻结基线/候选都使用 `/root/venvs/ir-ops-dev/bin/python`、官方 Triton 3.7.0 和其
 原生 `triton.compile(path)`→CompiledKernel→CUDA 链。源码与文件入口的 LLVM/PTX/cubin
 在全部 7 点上字节一致，源码与基线输出逐位一致。最终 alias 与候选同 options 且输出
-逐位一致，见 [最终 pipeline 核验](int4_gemm/results/pipeline_final.json)。
+逐位一致，见 [最终 pipeline 核验](int4_gemm/tmp/results/pipeline_final.json)。
 
 设备是独占物理 GPU 0，H100 80GB HBM3，UUID
 `GPU-cc248ebf-79d0-42d7-da65-99d1ef6f4ed1`；同卡无并行实验。
@@ -113,7 +113,7 @@ FlagGems 依赖，将 `tle.program_id` 绑定到 upstream `tl.program_id`。
 
 ### 直接 TTIR 变换
 
-[make_candidates.py](int4_gemm/make_candidates.py) 以冻结 baseline 为唯一输入，确定性修改 SSA：
+[make_candidates.py](int4_gemm/tmp/scripts/make_candidates.py) 以冻结 baseline 为唯一输入，确定性修改 SSA：
 
 | 候选 | 结构变化 | 7 点初筛几何均值 | 状态 |
 |---|---|---:|---|
@@ -132,7 +132,7 @@ group/BK 对齐，因此一个 tile 内 group 恒定。此事实不成立的 gro
 cast_after 假设没有在当前编译链中产生收益。7/7 shape 的 ELF `.text` 哈希与 baseline
 相同，寄存器/shared 也相同；完整 PTX/cubin 哈希因位置/调试信息不同而不一致。
 因此不能称“移动 cast 发现后端缺陷”，也不能把源码注释中的可能风险视为本轮已证实。
-机器指令证据在 [analysis.json](int4_gemm/results/analysis.json)。
+机器指令证据在 [analysis.json](int4_gemm/tmp/results/analysis.json)。
 
 ### 数值与内存检查
 
@@ -147,8 +147,8 @@ cast_after 假设没有在当前编译链中产生收益。7/7 shape 的 ELF `.t
   各 70 次版本检查均通过：memcheck **0 errors**；racecheck
   **0 hazards，0 errors，0 warnings**。
 
-原始证据：[数值](int4_gemm/results/accuracy.json)、[独立数值](int4_gemm/results/accuracy_repeat.json)、
-[memcheck](int4_gemm/results/memcheck.log)、[racecheck](int4_gemm/results/racecheck.log)。
+原始证据：[数值](int4_gemm/tmp/results/accuracy.json)、[独立数值](int4_gemm/tmp/results/accuracy_repeat.json)、
+[memcheck](int4_gemm/tmp/results/memcheck.log)、[racecheck](int4_gemm/tmp/results/racecheck.log)。
 这些是明确有限分布与形状的检查，不是对支持域内所有输入的证明。
 
 ### 完整主测与独立复测
@@ -179,13 +179,13 @@ A/A 主/复测几何均值 **1.000034× / 1.000069×**，各点接近 1。
 两独立进程本身的差异更能反映这项局限。
 
 选择依据是主测全矩阵几何均值，要求 ≥1.02 且最差点 ≥0.95；
-[预复测选择](int4_gemm/results/selection_pre_repeat.json) 在复测前冻结。
+[预复测选择](int4_gemm/tmp/results/selection_pre_repeat.json) 在复测前冻结。
 复测与 sanitizer 仅负责验收，没有重新按复测收益选候选。
 没有逐点拼接最有利候选；例如 `(128,4096,4096)` 的 shared_scale 主测为 1.133123×，
 确实快于最终全局候选的 1.063898×，这一局部不足保留。
 
-配对原始数据：[初筛](int4_gemm/results/screen.json)、[主测](int4_gemm/results/main.json)、
-[复测](int4_gemm/results/repeat.json)，重算脚本 [analyze.py](int4_gemm/analyze.py)。
+配对原始数据：[初筛](int4_gemm/tmp/results/screen.json)、[主测](int4_gemm/tmp/results/main.json)、
+[复测](int4_gemm/tmp/results/repeat.json)，重算脚本 [analyze.py](int4_gemm/tmp/scripts/analyze.py)。
 
 ### 资源证据与归因边界
 
@@ -205,15 +205,15 @@ TTIR 可见的重复 group/scale/zero 数据流在冻结基线中确实存在，
 或其他硬件实验。当前改写可用 Triton 源码回写，但本轮没有 A/B/C 盲测，不能证明
 “直接 TTIR 独占收益”或“看到 TTIR 比只看源码更好”。
 
-最终映射和文件哈希见 [selection_final.json](int4_gemm/results/selection_final.json)；
+最终映射和文件哈希见 [selection_final.json](int4_gemm/tmp/results/selection_final.json)；
 每组 `optimized.ttir` 是 `scalar_unsigned_v1.ttir` 字节副本。未修改 FlagGems 源码或注册。
-搭建过程失败记录在 [setup_failures.md](int4_gemm/results/setup_failures.md)。
+搭建过程失败记录在 [setup_failures.md](int4_gemm/tmp/results/setup_failures.md)。
 
-新增的实际源码回写比较见 [source_port/report.md](int4_gemm/source_port/report.md)，其中同轮比较原基线、TTIR优化版与正常Triton源码编译版。
+新增的实际源码回写比较见 [source_port/report.md](int4_gemm/tmp/source_port/report.md)，其中同轮比较原基线、TTIR优化版与正常Triton源码编译版。
 
 ## 2. Grouped／biased MoE routing
 
-来源：[moe_routing/report_round1.md](moe_routing/report_round1.md)。
+来源：[moe_routing/report_round1.md](moe_routing/tmp/history/report_round1.md)。
 
 最终采用 `membership`：完整8点主测几何平均 **1.1502×**，
 独立进程复测 **1.1502×**。
@@ -221,13 +221,13 @@ TTIR 可见的重复 group/scale/zero 数据流在冻结基线中确实存在，
 仅限本轮冻结8点、FP32和两阶段设备序列**；
 全部8点获益，
 最小主测/复测分别1.0501×/1.0499×。
-冻结选择见 [selection.json](moe_routing/selection.json)，
-精确原始样本见 [主测](moe_routing/results/main/performance.json) 和 [复测](moe_routing/results/repeat/performance.json)。
+冻结选择见 [selection.json](moe_routing/tmp/manifests/selection.json)，
+精确原始样本见 [主测](moe_routing/tmp/results/main/performance.json) 和 [复测](moe_routing/tmp/results/repeat/performance.json)。
 
 
 ### 真实 baseline 与测量范围
 
-baseline 是当前本地 FlagGems NVIDIA/Hopper grouped_topk 的两个原样 kernel（[来源与快照哈希](moe_routing/upstream/provenance.json)）。
+baseline 是当前本地 FlagGems NVIDIA/Hopper grouped_topk 的两个原样 kernel（[来源与快照哈希](moe_routing/tmp/upstream/provenance.json)）。
 输入是 logits 和 correction bias，
 完整执行 tanh 形式 sigmoid、biased top2 group score、选择4组、组内全局top8专家、原始未加bias sigmoid权重提取、归一化和 weights/indices 双输出。
 G=8，
@@ -257,7 +257,7 @@ UUID `GPU-1b49d645-5a41-1372-f736-40978ddba030`。
 每次主/复测都对8个映射核对源码与TTIR文件入口 **LLVM/PTX/cubin字节一致**、完整backend metadata一致（cache key除外）、三个输出逐位一致；
 候选均从TTIR文件经相同原生编译和launcher执行。
 完整环境和编译哈希在对应 `pipeline.json`、`accuracy.json`、`performance.json`；
-安装包本地RECORD核验见 [distribution_record.json](moe_routing/results/distribution_record.json)，
+安装包本地RECORD核验见 [distribution_record.json](moe_routing/tmp/results/distribution_record.json)，
 不把RECORD核验称作远程发行来源认证。
 
 
@@ -312,7 +312,7 @@ bar.sync计数仍7。
 消除了group membership的大中间量和运行时整除是直接结构事实；
 各项资源变化的独立因果贡献未经进一步消融，
 不把静态指令计数当动态执行次数。
-详见 [static_analysis.json](moe_routing/results/static_analysis.json) 和逐阶段产物哈希。
+详见 [static_analysis.json](moe_routing/tmp/results/static_analysis.json) 和逐阶段产物哈希。
 
 
 ### 保留的负结果
@@ -355,12 +355,12 @@ CPU weights满足rtol=2e-5/atol=2e-6，
 未测试NaN/Inf、不同dtype、不同K/G或非16整除tokens。
 memcheck **0 errors**；
 racecheck **0 errors、0 warnings**。
-日志：[memcheck](moe_routing/results/memcheck.log)、[racecheck](moe_routing/results/racecheck.log)。
+日志：[memcheck](moe_routing/tmp/results/memcheck.log)、[racecheck](moe_routing/tmp/results/racecheck.log)。
 
 
 ### 复现与解释边界
 
-见 [README](moe_routing/README.md) 的新输出目录命令。
+见 [README](moe_routing/tmp/history/README.md) 的新输出目录命令。
 `make_candidates.py`可逐字节重建全部候选，
 `report.py`从原始JSON检查接受门槛并生成本报告。
 `optimized_s2.ttir`只是已接受membership的字节副本，
@@ -376,11 +376,11 @@ stage1始终使用冻结baseline。
 不作收益承诺。
 
 
-新增的实际源码回写比较见 [source_port/report.md](moe_routing/source_port/report.md)，其中同轮比较原基线、TTIR优化版与正常Triton源码编译版。
+新增的实际源码回写比较见 [source_port/report.md](moe_routing/tmp/source_port/report.md)，其中同轮比较原基线、TTIR优化版与正常Triton源码编译版。
 
 ## 3. Norm＋动态 INT8
 
-来源：[norm_quant/report_round1.md](norm_quant/report_round1.md)。
+来源：[norm_quant/report_round1.md](norm_quant/tmp/history/report_round1.md)。
 
 最终采用 `stream_v1`。冻结8点几何平均：主测 **1.0548×**，独立进程复测 **1.0521×**；最差点分别 **0.9883× / 0.9859×**。性能证据为A，仅限本矩阵和本研究baseline。
 
@@ -407,7 +407,7 @@ stage1始终使用冻结baseline。
 
 固定shape、重采样配对轮次的95% bootstrap区间：主测 `[1.0540127834869335, 1.0561889960576514]`，复测 `[1.0506641106664159, 1.0528457296864264]`。它只反映这些样本的波动，不表示跨模型/设备的不确定性。
 
-主证据：[main_v2](norm_quant/results/main_v2/results.json)、[repeat_v2](norm_quant/results/repeat_v2/results.json)、[manifest](norm_quant/manifest.json)、[选择和哈希](norm_quant/selection.json)。memcheck **0 errors**，racecheck **0 errors/0 warnings**，只过滤检查本实验kernel；[memcheck日志](norm_quant/results/logs/memcheck_final.log)、[racecheck日志](norm_quant/results/logs/racecheck_final.log)。
+主证据：[main_v2](norm_quant/tmp/results/main_v2/results.json)、[repeat_v2](norm_quant/tmp/results/repeat_v2/results.json)、[manifest](norm_quant/tmp/manifests/manifest.json)、[选择和哈希](norm_quant/tmp/manifests/selection.json)。memcheck **0 errors**，racecheck **0 errors/0 warnings**，只过滤检查本实验kernel；[memcheck日志](norm_quant/tmp/results/logs/memcheck_final.log)、[racecheck日志](norm_quant/tmp/results/logs/racecheck_final.log)。
 
 初版main/repeat也保留；审阅发现它们的timing tensor在seed初始化前分配，配对公平但无法按所记seed完整重建输入。本报告改用已修复seed并保存输入哈希的main_v2/repeat_v2，没有把旧样本混入平均。
 
@@ -443,21 +443,21 @@ CUDA_VISIBLE_DEVICES=6 /root/venvs/ir-ops-dev/bin/python norm_quant/experiment.p
 
 脚本先自动执行pipeline/数值门槛，再计时；`--check-only`只验证。候选生成器对已有IR做字节一致性断言，拒绝覆盖不同内容。已冻结manifest时不要再次`--setup`。
 
-新增的实际源码回写比较见 [source_port/report.md](norm_quant/source_port/report.md)，其中同轮比较原基线、TTIR优化版与正常Triton源码编译版。
+新增的实际源码回写比较见 [source_port/report.md](norm_quant/tmp/source_port/report.md)，其中同轮比较原基线、TTIR优化版与正常Triton源码编译版。
 
 ## 4. Attention backward dK／dV
 
-来源：[attention_dkdv/report_round1.md](attention_dkdv/report_round1.md)。
+来源：[attention_dkdv/report_round1.md](attention_dkdv/tmp/history/report_round1.md)。
 
 固定官方 fused dK/dV 提取基线下，`r1_dv_late` 在 D64 的 6 个点稳定加速；D128 保留 baseline。不是完整 Attention backward 的端到端收益。
 
 基线来自 [官方 Triton v3.7.0 fused-attention](https://github.com/triton-lang/triton/blob/v3.7.0/python/tutorials/06-fused-attention.py)，将 `_attn_bwd` 截在 dQ 段之前，概率恢复、dP/dS、dK/dV 四个 dot 和因果分段保持原样。`frozen_source.py` 同时保存未截断完整 backward。12 点源码/文件入口 LLVM、PTX、cubin 全部字节一致；提取输出与完整官方 backward 的 dK/dV 逐位一致。
 
-环境：官方 Triton 3.7.0 / PyTorch 2.12.0+cu130 / 独占物理 GPU4 H100 80GB，4 warps、5 stages、1 CTA。官方固定配置未经逐 shape autotune，尤其 D128 存在明显 spill；结果不证明战胜调优后的其他实现。冻结代码和来源哈希见 [provenance](attention_dkdv/upstream/provenance.json)，契约见 [optimization_plan.md](attention_dkdv/optimization_plan.md)。
+环境：官方 Triton 3.7.0 / PyTorch 2.12.0+cu130 / 独占物理 GPU4 H100 80GB，4 warps、5 stages、1 CTA。官方固定配置未经逐 shape autotune，尤其 D128 存在明显 spill；结果不证明战胜调优后的其他实现。冻结代码和来源哈希见 [provenance](attention_dkdv/tmp/upstream/provenance.json)，契约见 [optimization_plan.md](attention_dkdv/tmp/history/optimization_plan.md)。
 
 ### A 级性能结果
 
-指标为预分配输出的 CUDA graph 设备 kernel 时间；不含 forward、K 预缩放、delta、分配、编译和 Python。每点主测7对/复测5对，rep=20ms，随机对内顺序；复测为独立进程与新输入seed=123。未锁频，无主动清缓存。所有原始样本和顺序在 [主测](attention_dkdv/results/main/benchmark.json) 与 [复测](attention_dkdv/results/repeat/benchmark.json)。
+指标为预分配输出的 CUDA graph 设备 kernel 时间；不含 forward、K 预缩放、delta、分配、编译和 Python。每点主测7对/复测5对，rep=20ms，随机对内顺序；复测为独立进程与新输入seed=123。未锁频，无主动清缓存。所有原始样本和顺序在 [主测](attention_dkdv/tmp/results/main/benchmark.json) 与 [复测](attention_dkdv/tmp/results/repeat/benchmark.json)。
 
 | 组 | 主测几何均值 | 复测几何均值 | 主测最差 | 最终选择 |
 |---|---:|---:|---:|---|
@@ -489,29 +489,29 @@ A/A 每点3对的中位比范围：主测 0.9888–1.0003，复测 0.9958–1.00
 
 `r1_dv_late` 直接移动 TTIR 循环中 `pT -> fp16` 的 cast 和 dV dot，使其在 dK dot 后执行；causal 的两个循环都修改。数学公式、FP16转换位置相对于各自消费者、每个 accumulator 的加法顺序、签名、grid、编译options都保持一致。没有从优化 Python kernel 重新导出候选。
 
-C 级静态证据见 [static_artifacts.json](attention_dkdv/results/static_artifacts.json)：D64非因果寄存器255→250，spill均0；因果255→255，spill均0，SASS指令数1378→1354。所有组 HGMMA 与 barrier 的静态数量不变。机器码和调度改变，但没有NCU消融证据把约12%的收益归因给某个单一资源量。
+C 级静态证据见 [static_artifacts.json](attention_dkdv/tmp/results/static_artifacts.json)：D64非因果寄存器255→250，spill均0；因果255→255，spill均0，SASS指令数1378→1354。所有组 HGMMA 与 barrier 的静态数量不变。机器码和调度改变，但没有NCU消融证据把约12%的收益归因给某个单一资源量。
 
 D128非因果 spill 178→204、因果182→160；后者 spill 下降却仍明显变慢。这是“减少spill不保证加速”的本次反例，不能仅凭寄存器/溢出数字选择方案。
 
 ### 初筛与负结果（B 级）
 
-7个候选均保留在各组 ir/：unsigned div/rem、delta提前、dV后移、dP提前、load.cg、连续head地址折叠，以及 dV后移+unsigned 组合。初筛为完整12点但每点仅3对，选拔记录见 [screen](attention_dkdv/results/screen/benchmark.json) 与 [selection_pre_main.json](attention_dkdv/selection_pre_main.json)。D64非因果 unsigned 初筛几何0.9246×，dV后移+unsigned仅1.0562×，没有继承单项dV后移的全部收益。load.cg接近1×；delta/dP提前在D128退步。没有丢弃不利候选或用重复运行挑最小耗时。
+7个候选均保留在各组 ir/：unsigned div/rem、delta提前、dV后移、dP提前、load.cg、连续head地址折叠，以及 dV后移+unsigned 组合。初筛为完整12点但每点仅3对，选拔记录见 [screen](attention_dkdv/tmp/results/screen/benchmark.json) 与 [selection_pre_main.json](attention_dkdv/tmp/manifests/selection_pre_main.json)。D64非因果 unsigned 初筛几何0.9246×，dV后移+unsigned仅1.0562×，没有继承单项dV后移的全部收益。load.cg接近1×；delta/dP提前在D128退步。没有丢弃不利候选或用重复运行挑最小耗时。
 
 ### 验证与范围
 
 初轮224项通过（28输入 × baseline与7候选），独立seed复测56项通过。候选输出均与baseline逐位相同；FP64原始注意力数学参考门槛固定为rtol=0.03, atol=0.008。包含N128/256/1024/2048、causal/noncausal、D64/128、zero_dO、constant和large QK；每轮4个小例另做CPU FP64 autograd。检查输入不修改、NaN sentinel完全覆盖及有限性。
 
-最终两个版本各在完整28输入运行memcheck/racecheck：[memcheck](attention_dkdv/results/memcheck_v2.log) **0 errors**；[racecheck](attention_dkdv/results/racecheck_v2.log) **0 hazards / 0 errors / 0 warnings**，各含56项数值检查。早先filter参数写成`regex:`被工具拒绝，未执行kernel；失败原日志保留，修正为`regex=`后重新运行，未覆盖原结果。
+最终两个版本各在完整28输入运行memcheck/racecheck：[memcheck](attention_dkdv/tmp/results/memcheck_v2.log) **0 errors**；[racecheck](attention_dkdv/tmp/results/racecheck_v2.log) **0 hazards / 0 errors / 0 warnings**，各含56项数值检查。早先filter参数写成`regex:`被工具拒绝，未执行kernel；失败原日志保留，修正为`regex=`后重新运行，未覆盖原结果。
 
 仅覆盖连续FP16、N为128倍数、无dropout、无别名、预先具备LSE/delta和预缩放K的dK/dV子算子。固定配置结果不外推ragged序列、其他D/dtype、其他GPU或整个训练step。这是直接TTIR候选实验，没有构造文章中的A/B/C盲测，因此不能据此证明TTIR信息优于源码信息；dV调度变换也可能回写Triton源码表达。
 
-复现入口见 [README.md](attention_dkdv/README.md)。冻结选择与IR哈希见 [selection.json](attention_dkdv/selection.json)，编译器/libtriton/ptxas哈希见 [toolchain.json](attention_dkdv/results/toolchain.json)。
+复现入口见 [README.md](attention_dkdv/tmp/history/README.md)。冻结选择与IR哈希见 [selection.json](attention_dkdv/tmp/manifests/selection.json)，编译器/libtriton/ptxas哈希见 [toolchain.json](attention_dkdv/tmp/results/toolchain.json)。
 
-新增的实际源码回写比较见 [source_port/report.md](attention_dkdv/source_port/report.md)，其中同轮比较原基线、TTIR优化版与正常Triton源码编译版。
+新增的实际源码回写比较见 [source_port/report.md](attention_dkdv/tmp/source_port/report.md)，其中同轮比较原基线、TTIR优化版与正常Triton源码编译版。
 
 ## 5. 大 N partial Top-K
 
-来源：[partial_topk/report_round1.md](partial_topk/report_round1.md)。
+来源：[partial_topk/report_round1.md](partial_topk/tmp/history/report_round1.md)。
 
 最终采用 `ordered_carry_v3`。冻结6点几何平均：主测 **1.0827×**，独立进程复测 **1.0816×**；最差点分别 **1.0242× / 1.0155×**。性能证据为A，仅限本矩阵和本研究baseline。
 
@@ -536,7 +536,7 @@ D128非因果 spill 178→204、因果182→160；后者 spill 下降却仍明�
 
 固定shape、重采样配对轮次的95% bootstrap区间：主测 `[1.0823705798047045, 1.0831040625325354]`，复测 `[1.0563513698092808, 1.0934704411250469]`。它只反映这些样本的波动，不表示跨模型/设备的不确定性。
 
-主证据：[main_v2](partial_topk/results/main_v2/results.json)、[repeat_v2](partial_topk/results/repeat_v2/results.json)、[manifest](partial_topk/manifest.json)、[选择和哈希](partial_topk/selection.json)。memcheck **0 errors**，racecheck **0 errors/0 warnings**，只过滤检查本实验kernel；[memcheck日志](partial_topk/results/logs/memcheck_final.log)、[racecheck日志](partial_topk/results/logs/racecheck_final.log)。
+主证据：[main_v2](partial_topk/tmp/results/main_v2/results.json)、[repeat_v2](partial_topk/tmp/results/repeat_v2/results.json)、[manifest](partial_topk/tmp/manifests/manifest.json)、[选择和哈希](partial_topk/tmp/manifests/selection.json)。memcheck **0 errors**，racecheck **0 errors/0 warnings**，只过滤检查本实验kernel；[memcheck日志](partial_topk/tmp/results/logs/memcheck_final.log)、[racecheck日志](partial_topk/tmp/results/logs/racecheck_final.log)。
 
 初版main/repeat也保留；审阅发现它们的timing tensor在seed初始化前分配，配对公平但无法按所记seed完整重建输入。本报告改用已修复seed并保存输入哈希的main_v2/repeat_v2，没有把旧样本混入平均。
 
@@ -570,5 +570,5 @@ CUDA_VISIBLE_DEVICES=7 /root/venvs/ir-ops-dev/bin/python partial_topk/experiment
 
 脚本先自动执行pipeline/数值门槛，再计时；`--check-only`只验证。候选生成器对已有IR做字节一致性断言，拒绝覆盖不同内容。已冻结manifest时不要再次`--setup`。
 
-新增的实际源码回写比较见 [source_port/report.md](partial_topk/source_port/report.md)，其中同轮比较原基线、TTIR优化版与正常Triton源码编译版。
+新增的实际源码回写比较见 [source_port/report.md](partial_topk/tmp/source_port/report.md)，其中同轮比较原基线、TTIR优化版与正常Triton源码编译版。
 

@@ -17,19 +17,19 @@
 
 | 算子 | 算术平均加速比 | 几何平均加速比 | 算子来源 |
 |---|---:|---:|---|
-| LayerNorm 前向 | 1.499287× | 1.439264× | 官方 Triton v3.7.0 LayerNorm 教程 |
-| Mean | 1.547136× | 1.410628× | FlagGems mean_dim 实现 |
-| var_mean | 1.370951× | 1.341165× | FlagGems 方差与均值行归约实现 |
-| MM† | 1.051708× | 1.049177× | 官方 Triton v3.7.0 矩阵乘教程，采用同一 host ABI 的匹配基线 |
-| Sum | 1.423859× | 1.356914× | FlagGems 全量两阶段 sum 实现 |
-| Logsumexp | 1.140082× | 1.122084× | FlagGems logsumexp 实现 |
-| Vector add | 1.009983× | 1.009351× | 官方 Triton 向量加教程 |
-| LayerNorm backward dX | 1.038187× | 1.037306× | 官方 Triton v3.7.0 LayerNorm 教程的 dX 计算段 |
-| INT4 反量化融合 GEMM | 2.596226× | 2.527885× | FlagGems INT4 反量化融合矩阵乘实现 |
-| Grouped／biased MoE routing | 1.547798× | 1.542132× | FlagGems Hopper grouped/biased top-k routing 实现 |
-| Residual RMSNorm＋动态 INT8 | 1.487672× | 1.433742× | 融合研究基线，参考 FlagGems 残差 RMSNorm 与动态激活量化 |
-| Attention backward dK／dV | 2.023846× | 1.800224× | 官方 Triton v3.7.0 融合 Attention 教程的 dK/dV 计算段 |
-| Partial Top-K | 1.278042× | 1.275797× | 两阶段研究基线，参考 FlagGems 分块 Top-K 思路 |
+| [LayerNorm 前向](layer_norm/report.md) | 1.499287× | 1.439264× | 官方 Triton v3.7.0 LayerNorm 教程 |
+| [Mean](mean/report.md) | 1.547136× | 1.410628× | FlagGems mean_dim 实现 |
+| [var_mean](var_mean/report.md) | 1.370951× | 1.341165× | FlagGems 方差与均值行归约实现 |
+| [MM†](mm/report.md) | 1.051708× | 1.049177× | 官方 Triton v3.7.0 矩阵乘教程，采用同一 host ABI 的匹配基线 |
+| [Sum](sum/report.md) | 1.423859× | 1.356914× | FlagGems 全量两阶段 sum 实现 |
+| [Logsumexp](logsumexp/report.md) | 1.140082× | 1.122084× | FlagGems logsumexp 实现 |
+| [Vector add](vector_add/report.md) | 1.009983× | 1.009351× | 官方 Triton 向量加教程 |
+| [LayerNorm backward dX](layer_norm_backward_dx/report.md) | 1.038187× | 1.037306× | 官方 Triton v3.7.0 LayerNorm 教程的 dX 计算段 |
+| [INT4 反量化融合 GEMM](int4_gemm/report.md) | 2.596226× | 2.527885× | FlagGems INT4 反量化融合矩阵乘实现 |
+| [Grouped／biased MoE routing](moe_routing/report.md) | 1.547798× | 1.542132× | FlagGems Hopper grouped/biased top-k routing 实现 |
+| [Residual RMSNorm＋动态 INT8](norm_quant/report.md) | 1.487672× | 1.433742× | 融合研究基线，参考 FlagGems 残差 RMSNorm 与动态激活量化 |
+| [Attention backward dK／dV](attention_dkdv/report.md) | 2.023846× | 1.800224× | 官方 Triton v3.7.0 融合 Attention 教程的 dK/dV 计算段 |
+| [Partial Top-K](partial_topk/report.md) | 1.278042× | 1.275797× | 两阶段研究基线，参考 FlagGems 分块 Top-K 思路 |
 
 平均值对各算子自身测试矩阵内的shape加速比等权计算。† MM包含计时有效性及同步检查限制，详见正文。
 

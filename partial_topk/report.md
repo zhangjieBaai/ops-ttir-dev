@@ -1,5 +1,19 @@
 # 大 N Partial Top-K TTIR 优化
 
+## 顶层文件与复现
+
+rows=1、N=65536、K=8。顶层展示第二阶段 merge；完整运行还要先执行 local。源文件含两个阶段。
+
+| 文件 | 冻结来源 | SHA256 |
+|---|---|---|
+| [original_triton.py](original_triton.py) | [frozen_baseline.py](tmp/scripts/frozen_baseline.py) | `bdfc60203d92ccb88c19e8c3abe2ab0c443d6c10bfca00926ab18a967220df15` |
+| [baseline.ttir](baseline.ttir) | [ablation_v1/ir/m1_n65536_k8/merge/baseline.ttir](tmp/ablation_v1/ir/m1_n65536_k8/merge/baseline.ttir) | `c80a9a5c5861814d7d766e719fa4c66819b50982ab11e60f8b0bee4ff558f803` |
+| [optimized.ttir](optimized.ttir) | [multiround/r6/ir/m1_n65536_k8/merge/optimized.ttir](tmp/multiround/r6/ir/m1_n65536_k8/merge/optimized.ttir) | `6f9e1ef68e75bf0e45fb7070169a35c93d70ae68f3812ae3048cc99385fdaea7` |
+
+完整配置、阶段及选择依据见 [ablation_v1/manifest.json](tmp/ablation_v1/manifest.json)、[multiround/r6/selection.json](tmp/multiround/r6/selection.json)。
+精度、计时与复现命令见[实验说明](tmp/history/README.md)。在仓库根目录用 `./replay.sh <原命令及参数>` 执行其中的历史命令。
+
+
 来源：采用 FlagGems 分块重复选择思路建立的两阶段研究基线。每 1024 个输入先保留 K 项，再从局部候选中选择全局 Top-K；并非生产实现的原样提取，也不使用全排序作为基线。 参考源码：[分块 Top-K](https://github.com/flagos-ai/FlagGems/blob/ef8aea78fed8321c3e02a15bf31e847cd0579e4f/src/flag_gems/ops/topk.py)（链接固定到实验使用版本）。
 
 环境：官方Triton3.7.0，H100，连续有限FP32，K=8/16、chunk1024，4 warps / 3 stages / 1 CTA，无逐点autotune。保留两kernel、workspace、ABI/grid，计入完整local＋merge。预分配CUDA graph设备计时，不含分配、编译或CPU launch，配对计时与A/A检查通过。

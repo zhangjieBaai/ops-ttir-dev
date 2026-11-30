@@ -1,5 +1,19 @@
 # Residual RMSNorm＋动态 INT8 TTIR 优化
 
+## 顶层文件与复现
+
+rows=1、N=257，8 warps；源文件是用于实验的融合研究基线。
+
+| 文件 | 冻结来源 | SHA256 |
+|---|---|---|
+| [original_triton.py](original_triton.py) | [frozen_baseline.py](tmp/scripts/frozen_baseline.py) | `d309cea19c0fbb4d4e7dc4edf4a365e3f8b19e7e9d4a3bb626c03a6ace69293b` |
+| [baseline.ttir](baseline.ttir) | [ablation_v1/ir/m1_n257_w8/baseline.ttir](tmp/ablation_v1/ir/m1_n257_w8/baseline.ttir) | `4e34661bb69996d773bef28ee01a773c2a478174492c11a2789571688dcc985e` |
+| [optimized.ttir](optimized.ttir) | [multiround/r6/ir/m1_n257_w8/optimized.ttir](tmp/multiround/r6/ir/m1_n257_w8/optimized.ttir) | `2171b583f800373729225569ecbca0bd486c5dc1c9b3d6745ff71384344fd2db` |
+
+完整配置、阶段及选择依据见 [ablation_v1/manifest.json](tmp/ablation_v1/manifest.json)、[multiround/r6/selection.json](tmp/multiround/r6/selection.json)。
+精度、计时与复现命令见[实验说明](tmp/history/README.md)。在仓库根目录用 `./replay.sh <原命令及参数>` 执行其中的历史命令。
+
+
 来源：参考 FlagGems 残差融合 RMSNorm 与动态激活量化数据流建立的融合研究基线，并非生产算子的原样提取。单 kernel 完成残差加法、RMSNorm、amax 和 INT8 量化，输出 FP32 残差 Z、逐行 scale 和 INT8 Q。 参考源码：[残差融合 RMSNorm](https://github.com/flagos-ai/FlagGems/blob/ef8aea78fed8321c3e02a15bf31e847cd0579e4f/src/flag_gems/fused/fused_add_rms_norm.py)、[动态激活量化](https://github.com/flagos-ai/FlagGems/blob/ef8aea78fed8321c3e02a15bf31e847cd0579e4f/src/flag_gems/fused/act_quant.py)（链接固定到实验使用版本）。
 
 环境：官方Triton3.7.0，H100，连续有限FP16 X/R/W、FP32统计和Z/scale、INT8 Q，无别名，N≤16384。每点固定原4/8 warps、3 stages、1 CTA；配置只做过有限预调优。预分配CUDA graph设备计时，不含分配、编译或CPU launch，配对计时与A/A检查通过。

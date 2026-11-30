@@ -17,7 +17,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "layer_norm"))
+sys.path.insert(0, str(ROOT / "layer_norm/tmp/scripts"))
 
 import torch  # noqa: E402
 import triton  # noqa: E402
@@ -201,7 +201,7 @@ def main():
         "round2/full_stable",
         "round2/independent_repeat",
     ]:
-        path = ROOT / "layer_norm/results" / f"{name}.json"
+        path = ROOT / "layer_norm/tmp/results" / f"{name}.json"
         result["historical_samples"][name] = audit(path)
     result["limitations"] = (
         "Capability probes only: no new LayerNorm speed, sanitizer or final-candidate qualification."

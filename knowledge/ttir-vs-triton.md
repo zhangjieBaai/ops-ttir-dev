@@ -99,7 +99,7 @@ API 依据：[Triton v3.7.0 core.py](https://github.com/triton-lang/triton/blob/
 
 ## 证据与使用方式
 
-本轮证据在 [`ttir-vs-syntax-20261118`](../../KernelForge-workspace/runs/ttir-vs-syntax-20261118/)：
+本轮证据在 [`ttir-vs-syntax-20261118`](../../KernelForge-workspace/runs/ttir-vs-syntax-20261118)：
 
 - `probe.py`：可复现的 4 个源码对照与 5 个手写 TTIR 编译探针，输入和编译器回显分别保存，未触碰冻结算子源码。
 - `compile-v1/results.json`：官方 Triton 3.7.0 的环境/工具链、完整 options、输入与各阶段 SHA256，全部 9 个编译到 cubin 成功。

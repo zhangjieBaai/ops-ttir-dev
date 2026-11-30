@@ -178,13 +178,13 @@ occupancy 翻倍了，但 N=15872 仍更慢。
 
 **含义**：消除spill也不足以证明更快；改写可能改变活跃状态、调度或资源限制，具体因果需消融。不要把父版本PASS或单项收益直接继承给组合。
 
-来源：[初筛1](../layer_norm/results/round2/screen_batch1.json)、[初筛2](../layer_norm/results/round2/screen_batch2.json)、[资源](../layer_norm/results/round2/resources.json)。
+来源：[初筛1](../layer_norm/tmp/results/round2/screen_batch1.json)、[初筛2](../layer_norm/tmp/results/round2/screen_batch2.json)、[资源](../layer_norm/tmp/results/round2/resources.json)。
 
 ## F14. 把平均更快写成逐点无回退
 
 **A级观测**：最终混合分组版对baseline全部30点加速，却只在22/30点优于parent，最大回退3.63%。N=13312的parent约77.775µs，新版约80.598µs。
 
-**处理**：明确baseline、parent与应用分布各自的参照；提前声明是否要求逐点无回退。本轮目标为整体矩阵平均逼近LLIR，没有逐点无回退承诺。来源：[主测](../layer_norm/results/round2/full_stable.json)、[报告](../layer_norm/report_round2.md)。
+**处理**：明确baseline、parent与应用分布各自的参照；提前声明是否要求逐点无回退。本轮目标为整体矩阵平均逼近LLIR，没有逐点无回退承诺。来源：[主测](../layer_norm/tmp/results/round2/full_stable.json)、[报告](../layer_norm/tmp/history/report_round2.md)。
 
 ## F15. 不稳定计时不能靠挑样本补救
 
@@ -192,7 +192,7 @@ occupancy 翻倍了，但 N=15872 仍更慢。
 
 **处理**：排查GPU状态，对所有版本应用相同untimed稳定阶段，再重跑完整矩阵和独立复测。此处采用graph warmup的rep=100ms，不代表预热能保证无干扰或已证明原始漂移原因。
 
-来源：[无效性登记](../layer_norm/results/round2/measurement_validity.json)、[弃用样本](../layer_norm/results/round2/full_benchmark.json)、[有效主测](../layer_norm/results/round2/full_stable.json)。NCU计时、常规计时、弃用计时必须分开归档。
+来源：[无效性登记](../layer_norm/tmp/results/round2/measurement_validity.json)、[弃用样本](../layer_norm/tmp/results/round2/full_benchmark.json)、[有效主测](../layer_norm/tmp/results/round2/full_stable.json)。NCU计时、常规计时、弃用计时必须分开归档。
 
 ## F16. 用可更新别名关联历史正确性
 
@@ -200,4 +200,4 @@ occupancy 翻倍了，但 N=15872 仍更慢。
 
 **处理**：先核对不可变parent候选与当时`optimized.ttir`的内容哈希一致，再在新验证文件中登记别名来源，重新跑计时。后续`optimized.ttir`晋升不能改变旧记录含义。
 
-来源：[失败日志](../layer_norm/results/round2/independent_repeat.log)、[正确性别名记录](../layer_norm/results/round2/accuracy_finalists.json)、[成功复测](../layer_norm/results/round2/independent_repeat_v2.log)。长期标识采用不可变候选名+TTIR哈希，文件别名只作便捷入口。
+来源：[失败日志](../layer_norm/tmp/results/round2/independent_repeat.log)、[正确性别名记录](../layer_norm/tmp/results/round2/accuracy_finalists.json)、[成功复测](../layer_norm/tmp/results/round2/independent_repeat_v2.log)。长期标识采用不可变候选名+TTIR哈希，文件别名只作便捷入口。

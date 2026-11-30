@@ -1,5 +1,19 @@
 # INT4 反量化融合 GEMM TTIR 优化
 
+## 顶层文件与复现
+
+INT4 反量化融合 GEMM，M=16、N=4096、K=4096；R6 保留上一轮已验证的实现。
+
+| 文件 | 冻结来源 | SHA256 |
+|---|---|---|
+| [original_triton.py](original_triton.py) | [tutorial.py](tmp/scripts/tutorial.py) | `10cea0f87d58344a2f2359ed2b33fb60794c600ff016fcec5ebcff470e6db360` |
+| [baseline.ttir](baseline.ttir) | [multiround/r6/ir/m16_n4096_k4096/baseline.ttir](tmp/multiround/r6/ir/m16_n4096_k4096/baseline.ttir) | `fe31f2a896e815ceea1742f40150f4df3ae68148149827475c624ae50ca2cf84` |
+| [optimized.ttir](optimized.ttir) | [multiround/r6/ir/m16_n4096_k4096/optimized.ttir](tmp/multiround/r6/ir/m16_n4096_k4096/optimized.ttir) | `fb846217e6eed0190493c913e9d1b6b68abf7ff34b31a6cbda3b2db163c1a9ce` |
+
+完整配置、阶段及选择依据见 [multiround/r6/manifest.json](tmp/multiround/r6/manifest.json)、[multiround/r6/selection.json](tmp/multiround/r6/selection.json)。
+精度、计时与复现命令见[实验说明](tmp/history/README.md)。在仓库根目录用 `./replay.sh <原命令及参数>` 执行其中的历史命令。
+
+
 来源：FlagGems 的 INT4 反量化融合矩阵乘实现。基线已在同一设备 kernel 中融合 INT4 解包、分组反量化和 Tensor Core GEMM，不以先完整反量化再矩阵乘作为性能基线。 上游源码：[INT4 融合矩阵乘](https://github.com/flagos-ai/FlagGems/blob/ef8aea78fed8321c3e02a15bf31e847cd0579e4f/src/flag_gems/ops/_weight_int4pack_mm_with_scales_and_zeros.py)（链接固定到实验使用版本）。
 
 环境：官方Triton3.7.0，H100，A/scale/zero及输出FP16、packed权重uint8，FP32累加；group=128，K为128倍数、N为16倍数，M允许尾部。逐shape固定原tile/warps/stages，1 CTA，新增点沿用原配置族，非全面autotune。预分配CUDA graph设备计时，不含分配、编译或CPU launch，配对计时与A/A检查通过。

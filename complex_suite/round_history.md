@@ -6,11 +6,11 @@
 
 | 任务 | 最终候选/范围 | 主测几何均值 | 独立复测 | 报告 |
 |---|---|---:|---:|---|
-| INT4反量化+GEMM | scalar_unsigned_v1，7点 | 1.0948× | 1.0958× | [INT4](../int4_gemm/report_round1.md) |
-| Grouped/biased MoE routing | membership，8点 | 1.1502× | 1.1502× | [MoE](../moe_routing/report_round1.md) |
-| Residual RMSNorm+动态INT8 | stream_v1，8点 | 1.0548× | 1.0521× | [Norm+量化](../norm_quant/report_round1.md) |
-| Attention backward dK/dV | r1_dv_late，D64的6点 | 1.1241× | 1.1214× | [Attention](../attention_dkdv/report_round1.md) |
-| 大N partial Top-K | ordered_carry_v3，6点 | 1.0827× | 1.0816× | [Top-K](../partial_topk/report_round1.md) |
+| INT4反量化+GEMM | scalar_unsigned_v1，7点 | 1.0948× | 1.0958× | [INT4](../int4_gemm/tmp/history/report_round1.md) |
+| Grouped/biased MoE routing | membership，8点 | 1.1502× | 1.1502× | [MoE](../moe_routing/tmp/history/report_round1.md) |
+| Residual RMSNorm+动态INT8 | stream_v1，8点 | 1.0548× | 1.0521× | [Norm+量化](../norm_quant/tmp/history/report_round1.md) |
+| Attention backward dK/dV | r1_dv_late，D64的6点 | 1.1241× | 1.1214× | [Attention](../attention_dkdv/tmp/history/report_round1.md) |
+| 大N partial Top-K | ordered_carry_v3，6点 | 1.0827× | 1.0816× | [Top-K](../partial_topk/tmp/history/report_round1.md) |
 
 Attention共测12点，D128未获得稳定收益，保留baseline；表中D64数值不能冒充全12点收益。Norm最差点复测0.9859×，保留该小幅回退，未用逐shape择优抹去。MoE的4096×512点约1.379×；INT4文章代表点M16/K4096/N4096约1.149×/1.147×，M128/K4096/N11008约1.095×/1.095×。完整逐点时间在分报告。
 
@@ -60,11 +60,11 @@ INT4/MoE使用本地FlagGems融合源码基线并有限调参；Attention使用�
 
 | 算子 | 性能点数 | 收益覆盖 | 增量加速 | 累计加速 |
 |---|---:|---|---:|---:|
-| [INT4反量化＋GEMM](../int4_gemm/round2/report.md) | 30 | 全部30点 | 2.2571× | 2.4458× |
-| [Grouped/biased MoE](../moe_routing/round2/report.md) | 30 | 全部30点 | 1.1860× | 1.4066× |
-| [Norm＋动态INT8](../norm_quant/round2/report.md) | 30 | 全部30点 | 1.3808× | 1.4367× |
-| [Attention dK/dV](../attention_dkdv/round2/report.md) | 32 | D128的16点；D64保留parent | 2.7420× | 2.7422× |
-| [大N partial Top-K](../partial_topk/round2/report.md) | 30 | 全部30点 | 1.1274× | 1.2051× |
+| [INT4反量化＋GEMM](../int4_gemm/tmp/round2/report.md) | 30 | 全部30点 | 2.2571× | 2.4458× |
+| [Grouped/biased MoE](../moe_routing/tmp/round2/report.md) | 30 | 全部30点 | 1.1860× | 1.4066× |
+| [Norm＋动态INT8](../norm_quant/tmp/round2/report.md) | 30 | 全部30点 | 1.3808× | 1.4367× |
+| [Attention dK/dV](../attention_dkdv/tmp/round2/report.md) | 32 | D128的16点；D64保留parent | 2.7420× | 2.7422× |
+| [大N partial Top-K](../partial_topk/tmp/round2/report.md) | 30 | 全部30点 | 1.1274× | 1.2051× |
 
 INT4缩窄scale/zero加载并在两次64-K迭代间复用；MoE结合稳定组排名、uint32选择状态和一次gather；Norm复用标量倒数并提前写Z；Attention将原CTA内128-key输出拆成64-key子块并按组重算指针或展开；Top-K固定原始ids并展开K次选择。ABI、grid、kernel数、工作区和同组编译选项不变。
 

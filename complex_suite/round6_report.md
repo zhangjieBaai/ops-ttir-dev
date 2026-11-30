@@ -10,11 +10,11 @@ parent指r5最终有效选择，anchor指第二轮验收选择，baseline指原�
 
 | 算子 | 点数 | 相对r5 parent：主测／复测 | 相对原始baseline：主测／复测 |
 |---|---:|---:|---:|
-| [INT4反量化＋GEMM](../int4_gemm/multiround/r6/report.md) | 30 | 保留parent | 2.519096×／2.518154× |
-| [Grouped／biased MoE](../moe_routing/multiround/r6/report.md) | 30 | 1.023423×／1.023135× | 1.542143×／1.543441× |
-| [Norm＋动态INT8](../norm_quant/multiround/r6/report.md) | 30 | 保留parent | 1.434825×／1.437892× |
-| [Attention dK／dV](../attention_dkdv/multiround/r6/report.md) | 32 | 1.023446×／1.023624× | 1.799777×／1.799615× |
-| [大N partial Top-K](../partial_topk/multiround/r6/report.md) | 30 | 1.034961×／1.034752× | 1.275513×／1.275095× |
+| [INT4反量化＋GEMM](../int4_gemm/tmp/multiround/r6/report.md) | 30 | 保留parent | 2.519096×／2.518154× |
+| [Grouped／biased MoE](../moe_routing/tmp/multiround/r6/report.md) | 30 | 1.023423×／1.023135× | 1.542143×／1.543441× |
+| [Norm＋动态INT8](../norm_quant/tmp/multiround/r6/report.md) | 30 | 保留parent | 1.434825×／1.437892× |
+| [Attention dK／dV](../attention_dkdv/tmp/multiround/r6/report.md) | 32 | 1.023446×／1.023624× | 1.799777×／1.799615× |
+| [大N partial Top-K](../partial_topk/tmp/multiround/r6/report.md) | 30 | 1.034961×／1.034752× | 1.275513×／1.275095× |
 
 没有晋升时使用本轮实测parent时间计算累计收益；相同代码在不同测量轮次的微小波动不算新增收益。Attention仅在原D/causal分组上决定晋升，全32点平均包含D64的未改路径，具体如下。
 

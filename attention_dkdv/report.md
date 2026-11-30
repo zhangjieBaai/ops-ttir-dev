@@ -1,5 +1,19 @@
 # Attention 反向 dK／dV TTIR 优化
 
+## 顶层文件与复现
+
+D=64，非因果 dK/dV；例如 (B,H,N,D)=(1,4,256,64)。D=128 和因果模式另有独立配置。
+
+| 文件 | 冻结来源 | SHA256 |
+|---|---|---|
+| [original_triton.py](original_triton.py) | [frozen_source.py](tmp/scripts/frozen_source.py) | `bd0883431b1edcc572dc8605d971881c59466c8abef94dd78656dd6dc0a0075a` |
+| [baseline.ttir](baseline.ttir) | [multiround/r6/ir/d64_c0/baseline.ttir](tmp/multiround/r6/ir/d64_c0/baseline.ttir) | `e960abc19050f47c9e9349fa64e6b8f01e35321956bc1fe8d99535308f56df47` |
+| [optimized.ttir](optimized.ttir) | [multiround/r6/ir/d64_c0/optimized.ttir](tmp/multiround/r6/ir/d64_c0/optimized.ttir) | `a287ce9b82495cc8c0d99aa48d11878cea89a0b2eba1a6eede1afa99c27bd3b7` |
+
+完整配置、阶段及选择依据见 [baseline_manifest.json](tmp/manifests/baseline_manifest.json)、[multiround/r6/selection.json](tmp/multiround/r6/selection.json)。
+精度、计时与复现命令见[实验说明](tmp/history/README.md)。在仓库根目录用 `./replay.sh <原命令及参数>` 执行其中的历史命令。
+
+
 来源：官方 Triton v3.7.0 融合 Attention 教程的反向 dK/dV 计算部分。基线每个 CTA 负责 128 个 key；LSE、delta 和预缩放 K 已提前准备，计时只包含 dK/dV kernel。
 
 环境：官方Triton3.7.0，H100，SM固定1200MHz，FP16输入、FP32 dot累加，4 warps / 5 stages / 1 CTA。D64/128、因果/非因果共32点。预分配CUDA graph设备计时，不含分配、编译或CPU launch，配对计时与A/A检查通过。

@@ -52,7 +52,7 @@ print('sys.path:', sys.path)
 PY
 ```
 
-参考实现：[`layer_norm/environment.py`](layer_norm/environment.py)。该模块拒绝错误 venv、错误 Triton 版本及 FlagTree/FlagPrism 包或源码标记；还提供 wheel RECORD 文件哈希检查。RECORD 检查证明文件符合本地安装记录，不代替远程官方发行包的独立来源校验。新环境应保存官方 wheel 来源及哈希。
+参考实现：[`layer_norm/environment.py`](layer_norm/tmp/scripts/environment.py)。该模块拒绝错误 venv、错误 Triton 版本及 FlagTree/FlagPrism 包或源码标记；还提供 wheel RECORD 文件哈希检查。RECORD 检查证明文件符合本地安装记录，不代替远程官方发行包的独立来源校验。新环境应保存官方 wheel 来源及哈希。
 
 ### 设备隔离
 
@@ -76,7 +76,7 @@ export CUDA_VISIBLE_DEVICES=7
 5. 将同一 `baseline.ttir` 交给 `triton.compile()`，执行并与源码调用对照。
 6. baseline 一旦冻结不得隐式覆盖；新 baseline 必须有新的实验标识和证据。
 
-LayerNorm 示例：[`layer_norm/export_baseline.py`](layer_norm/export_baseline.py)。导出时使用 `(M,N)=(1151,8192)`、FP16、`BLOCK_SIZE=8192`，baseline 中的 N 仍为运行时参数，并未固定为 8192。
+LayerNorm 示例：[`layer_norm/export_baseline.py`](layer_norm/tmp/scripts/export_baseline.py)。导出时使用 `(M,N)=(1151,8192)`、FP16、`BLOCK_SIZE=8192`，baseline 中的 N 仍为运行时参数，并未固定为 8192。
 
 必须检查导出 IR 的真实前提，包括指针对齐、`tt.divisibility`、整数范围、stride 和别名条件。LayerNorm 的 N/stride 带有 16 整除属性，因此本轮要求它们为正的 16 的倍数；不能直接沿用该 IR 测试不符合属性的尺寸。
 
@@ -92,7 +92,7 @@ LayerNorm 示例：[`layer_norm/export_baseline.py`](layer_norm/export_baseline.
 - 每组 baseline 与其候选必须共享该组配置、签名、grid 规则、launcher 和计时流程；禁止通过改变 shape 到配置组的映射制造“仅改 TTIR”的收益。每点结果必须记录实际组名、TTIR 路径与哈希，并关联实际 cubin 哈希和资源记录。
 - 修改测试集、配置或映射时，必须归档旧 manifest、协议与证据，使用新的实验标识重新验证；不能把不同映射下的样本合并成同一轮结果。
 
-MM 示例：官方教程的性能集为 `M=N=K=256…4096，步长128`，共31点。本次逐点 autotune 实测获选6份不同 TTIR，已冻结为6组 baseline，31点每次测试均按 [`mm/baseline.json`](mm/baseline.json) 的映射执行。6组是该次实测结果，不是所有设备或重新调参后的固定数量。入口见 [`mm/common.py`](mm/common.py)、[`mm/benchmark.py`](mm/benchmark.py)，选择证据见 [`mm/autotune_ttir_report.md`](mm/autotune_ttir_report.md)。
+MM 示例：官方教程的性能集为 `M=N=K=256…4096，步长128`，共31点。本次逐点 autotune 实测获选6份不同 TTIR，已冻结为6组 baseline，31点每次测试均按 [`mm/baseline.json`](mm/tmp/manifests/baseline.json) 的映射执行。6组是该次实测结果，不是所有设备或重新调参后的固定数量。入口见 [`mm/common.py`](mm/tmp/scripts/common.py)、[`mm/benchmark.py`](mm/tmp/scripts/benchmark.py)，选择证据见 [`mm/autotune_ttir_report.md`](mm/tmp/history/autotune_ttir_report.md)。
 
 ## 4. 从 TTIR 开始的统一编译链
 
@@ -138,7 +138,7 @@ optimized = triton.compile(str(optimized_path), options=OPTIONS)
 
 主实验不可一边使用 Triton 原生后端，另一边使用 `llc → ptxas`。同一 LLVM 计算 IR 经不同后端参数可能产生不同机器码，例如 FMA 融合、地址生成和寄存器分配不同。
 
-LayerNorm 已确认旧独立 llc baseline 与当前原生 baseline 的机器码不同；旧教程最初的原生 cubin 则与当前 baseline 机器指令一致。跨路线分析必须使用共同参考，并注明候选后端是否也已统一。详见 [`layer_norm/baseline_audit.md`](layer_norm/baseline_audit.md)。
+LayerNorm 已确认旧独立 llc baseline 与当前原生 baseline 的机器码不同；旧教程最初的原生 cubin 则与当前 baseline 机器指令一致。跨路线分析必须使用共同参考，并注明候选后端是否也已统一。详见 [`layer_norm/baseline_audit.md`](layer_norm/tmp/history/baseline_audit.md)。
 
 ## 5. Baseline 编译一致性门槛
 
@@ -154,7 +154,7 @@ LayerNorm 已确认旧独立 llc baseline 与当前原生 baseline 的机器码�
 
 若只能证明 `.text` 一致、完整 cubin 因调试信息不同而不一致，须明确记录区别及证据，不得写为“cubin 字节一致”。若出现实质代码差异，先定位，不能跳过并直接报告优化收益。
 
-参考入口：[`layer_norm/verify_pipeline.py`](layer_norm/verify_pipeline.py)。新算子应实现自身 pipeline 验证，不可依赖 LayerNorm 的签名、输出个数或候选选择文件。
+参考入口：[`layer_norm/verify_pipeline.py`](layer_norm/tmp/scripts/verify_pipeline.py)。新算子应实现自身 pipeline 验证，不可依赖 LayerNorm 的签名、输出个数或候选选择文件。
 
 ## 6. 加载与启动流程
 
@@ -197,7 +197,7 @@ def launch(ck, x, y, w, b, mean, rstd, eps):
 
 性能计时前完成编译、模块加载和预热，不把 JIT、文件读写、模块加载时间计入设备 kernel 时间。新算子若需要多个 kernel，必须同样计入 baseline/候选完整设备执行序列，不能漏掉中间阶段。
 
-参考代码：[`layer_norm/common.py`](layer_norm/common.py)。
+参考代码：[`layer_norm/common.py`](layer_norm/tmp/scripts/common.py)。
 
 ## 7. 正确性验证
 
@@ -233,40 +233,31 @@ LayerNorm 示例：
 
 CUDA graph replay 计时不包含 Python launch、输出分配、编译或加载时间，重复调用也会形成特定缓存状态。未控制冷热缓存就不能称作冷缓存结果；不能与教程默认 `do_bench` 或其他 LLIR 实验的不同指标直接混比。
 
-## 9. 建议目录与入口
+## 9. 目录与复现入口
 
 ```text
 <op>/
-├── README.md                 # 契约、入口、当前结果
-├── tutorial.py               # 冻结源码
-├── upstream/                 # 原始教程快照、来源和哈希
-├── export_baseline.py        # 导出/验证冻结 TTIR
-├── environment.py            # 环境约束（也可复用共享实现）
-├── common.py                 # 同一编译函数、同一 launcher
-├── verify_pipeline.py        # 源码 baseline 与文件 baseline 一致性核查
-├── make_candidates.py        # 确定性直接修改 TTIR
-├── validate.py               # 正确性
-├── benchmark.py              # 性能
-├── test_accuracy.sh          # 正确性便捷入口
-├── test_performance.sh       # 前置核查 + 正确性 + 性能
-├── optimization_plan.md      # 假设、预算、测试协议
-├── ir/
-│   ├── baseline.ttir         # 不可变 baseline
-│   ├── optimized.ttir        # 明确选中的版本
-│   └── <candidate>.ttir      # 不可变候选，包括负结果
-├── artifacts/                # 可再生 TTGIR/LLVM/PTX/cubin，可忽略
-└── results/runs/<run_id>/    # 独立结果目录，禁止覆盖旧证据
+├── original_triton.py         # 实验使用的冻结 Triton 源码
+├── baseline.ttir              # 报告所述配置和阶段的基线
+├── optimized.ttir             # 对应的最终选择
+├── report.md                  # 来源、优化、精度、性能与适用范围
+└── tmp/
+    ├── scripts/               # 导出、编译、验证、计时入口及依赖
+    ├── manifests/             # 冻结配置与映射
+    ├── history/               # 原实验说明、计划和各轮报告
+    ├── ir/                    # 分组基线与候选
+    ├── upstream/              # 上游快照
+    ├── results/               # 配对样本、资源记录与选择证据
+    └── artifacts/             # 可再生成的 TTGIR/LLVM/PTX/cubin
 ```
 
-这是建议结构，公共工具可逐步抽取；不要直接复制带 LayerNorm 参数和签名的脚本而不修改契约。若把 artifacts 排除出 Git，必须保留重建脚本、输入与产物哈希、资源记录和工具链指纹。
+各实验按需要保留上述子目录。轮次自带的脚本、IR、清单及结果保存在同一轮的子树中。多配置实验在 `report.md` 中给出顶层配对的 SHA256、形状、阶段和完整映射；复现时按实际 shape 选择。若基线和优化的启动序列不同，报告注明两侧的完整启动序列及计时范围。
 
-多配置算子还须保存冻结映射（如 `baseline.json`），并将每组文件放入 `ir/<配置组>/baseline.ttir`；该组候选与 `optimized.ttir` 也放在所属组目录。历史单配置原件可保留，但必须明确标记为历史文件，常规测试不得再使用它替代逐 shape 映射。
-
-当前 LayerNorm 从仓库根目录运行：
+在仓库根目录运行历史入口，选择空闲 GPU：
 
 ```bash
-CUDA_VISIBLE_DEVICES=7 bash layer_norm/test_accuracy.sh
-CUDA_VISIBLE_DEVICES=7 bash layer_norm/test_performance.sh
+CUDA_VISIBLE_DEVICES=7 ./replay.sh bash layer_norm/test_accuracy.sh
+CUDA_VISIBLE_DEVICES=7 ./replay.sh bash layer_norm/test_performance.sh
 ```
 
 ## 10. Git 与交付验收

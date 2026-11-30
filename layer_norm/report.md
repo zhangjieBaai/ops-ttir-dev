@@ -1,5 +1,19 @@
 # LayerNorm 前向 TTIR 优化
 
+## 顶层文件与复现
+
+前向 FP16，M=4096，BLOCK_SIZE=8192；与报告中的 abl_final 内容一致。
+
+| 文件 | 冻结来源 | SHA256 |
+|---|---|---|
+| [original_triton.py](original_triton.py) | [tutorial.py](tmp/scripts/tutorial.py) | `d2e4ec99aead9bb63073ee62a983a8107c91188648c04a68582d95ac8cb585bc` |
+| [baseline.ttir](baseline.ttir) | [ir/baseline.ttir](tmp/ir/baseline.ttir) | `154556db12bcd0f2159d2649f28f3dcf4f7fb10a8ba083d6a7dfbac2bd8c8c78` |
+| [optimized.ttir](optimized.ttir) | [ir/optimized.ttir](tmp/ir/optimized.ttir) | `6516d6ee0fce3d559cb288ab700f3000e9448f4756ef895a904ae434c166d9db` |
+
+完整配置、阶段及选择依据见 [results/ablation/full.json](tmp/results/ablation/full.json)。
+精度、计时与复现命令见[实验说明](tmp/history/README.md)。在仓库根目录用 `./replay.sh <原命令及参数>` 执行其中的历史命令。
+
+
 来源：官方 Triton v3.7.0 LayerNorm 教程的前向实现。固定 BLOCK_SIZE=8192，导出 TTIR 后直接优化；基线与优化版均经相同 Triton 原生后端编译。
 
 环境：H100，FP16输入输出、FP32统计与累加，8 warps / 3 stages / 1 CTA。M=4096，N=1024…15872、步长512；N/stride为16倍数，无别名。5轮、每轮10ms。预分配CUDA graph设备时间，不含分配、编译和CPU launch。

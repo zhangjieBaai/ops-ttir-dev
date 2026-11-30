@@ -1,9 +1,6 @@
 """Normalize current ablation tables without changing historical evidence."""
 
 import re
-from pathlib import Path
-
-ROOT = Path(__file__).resolve().parents[1]
 
 
 def cells(line):
@@ -11,8 +8,10 @@ def cells(line):
 
 
 def normalize(op):
-    folder = ROOT / op
-    path = folder / "report_ablation.md"
+    from complex_suite.report_layout import evidence_path, operator_dir
+
+    folder = operator_dir(op)
+    path = evidence_path(f"{op}/report_ablation.md")
     if not path.exists():
         return
     current = (folder / "report.md").read_text()

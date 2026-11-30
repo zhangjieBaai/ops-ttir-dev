@@ -7,11 +7,11 @@ INT4、MoE、Norm和Top-K各30点，Attention32点，共152点；所有原测试
 
 | 算子 | 正式性能点 | 新版本收益覆盖 | 主测增量 | 独立复测增量 | 主测累计 | 独立复测累计 |
 |---|---:|---|---:|---:|---:|---:|
-| [INT4反量化＋GEMM](../int4_gemm/round2/report.md) | 30 | 全部30点 | 2.2566× | 2.2571× | 2.4458× | 2.4458× |
-| [Grouped/biased MoE](../moe_routing/round2/report.md) | 30 | 全部30点 | 1.1859× | 1.1860× | 1.4064× | 1.4066× |
-| [Norm＋动态INT8](../norm_quant/round2/report.md) | 30 | 全部30点 | 1.3791× | 1.3808× | 1.4344× | 1.4367× |
-| [Attention dK/dV](../attention_dkdv/round2/report.md) | 32 | 16点，组：d128_c0, d128_c1 | 2.7430× | 2.7420× | 2.7432× | 2.7422× |
-| [大N partial Top-K](../partial_topk/round2/report.md) | 30 | 全部30点 | 1.1278× | 1.1274× | 1.2056× | 1.2051× |
+| [INT4反量化＋GEMM](../int4_gemm/tmp/round2/report.md) | 30 | 全部30点 | 2.2566× | 2.2571× | 2.4458× | 2.4458× |
+| [Grouped/biased MoE](../moe_routing/tmp/round2/report.md) | 30 | 全部30点 | 1.1859× | 1.1860× | 1.4064× | 1.4066× |
+| [Norm＋动态INT8](../norm_quant/tmp/round2/report.md) | 30 | 全部30点 | 1.3791× | 1.3808× | 1.4344× | 1.4367× |
+| [Attention dK/dV](../attention_dkdv/tmp/round2/report.md) | 32 | 16点，组：d128_c0, d128_c1 | 2.7430× | 2.7420× | 2.7432× | 2.7422× |
+| [大N partial Top-K](../partial_topk/tmp/round2/report.md) | 30 | 全部30点 | 1.1278× | 1.1274× | 1.2056× | 1.2051× |
 
 表中性能为各自冻结矩阵或明确组子集的A级证据。Attention未接受组保留parent，
 其候选负结果仍列在分报告中；不把子集收益冒充全32点收益，也不把回退项伪装成实测1×。

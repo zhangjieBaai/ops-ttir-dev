@@ -1,5 +1,19 @@
 # Vector add TTIR 优化
 
+## 顶层文件与复现
+
+FP32，连续向量；16 个测试长度共用这一对 IR。
+
+| 文件 | 冻结来源 | SHA256 |
+|---|---|---|
+| [original_triton.py](original_triton.py) | [tutorial.py](tmp/scripts/tutorial.py) | `d242385643cf673e6e05c3bfba34e1a9bc46b0cc039a23f576e62f4b0f041f35` |
+| [baseline.ttir](baseline.ttir) | [ir/baseline.ttir](tmp/ir/baseline.ttir) | `3bc8ae6c4c5adf3f1652dfab4915478440c5075dfc9986f4647cb543e2f20a90` |
+| [optimized.ttir](optimized.ttir) | [ir/optimized.ttir](tmp/ir/optimized.ttir) | `ddd8ec671f57abe0e0538e70b6e38dcdfc3f494ec33b73b87073cb3fe6e25c0e` |
+
+完整配置、阶段及选择依据见 [baseline.json](tmp/manifests/baseline.json)、[results/selection.json](tmp/results/selection.json)。
+精度、计时与复现命令见[实验说明](tmp/history/README.md)。在仓库根目录用 `./replay.sh <原命令及参数>` 执行其中的历史命令。
+
+
 来源：官方 Triton 向量加教程。固定上游版本后导出 TTIR，基线的源码编译与 TTIR 编译在 LLVM IR、PTX 和 cubin 阶段一致。
 
 环境：官方Triton3.7.0/H100，FP32连续输入、独立buffer、16-byte对齐，N为16倍数且≤2²⁷。每CTA1024元素、4 warps，16点，9轮20ms。预分配CUDA graph设备时间，不含分配、编译和CPU launch。

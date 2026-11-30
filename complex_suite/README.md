@@ -6,11 +6,11 @@
 
 | 算子 | 独立入口 | 完整最终结果 | 最终版消融 |
 |---|---|---|---|
-| INT4 GEMM | [README](../int4_gemm/README.md) | [30点](../int4_gemm/report.md) | [报告](../int4_gemm/report_ablation.md) |
-| MoE routing | [README](../moe_routing/README.md) | [30点](../moe_routing/report.md) | [报告](../moe_routing/report_ablation.md) |
-| Norm＋INT8 | [README](../norm_quant/README.md) | [30点](../norm_quant/report.md) | [报告](../norm_quant/report_ablation.md) |
-| Attention dK/dV | [README](../attention_dkdv/README.md) | [32点](../attention_dkdv/report.md) | [报告](../attention_dkdv/report_ablation.md) |
-| Partial Top-K | [README](../partial_topk/README.md) | [30点](../partial_topk/report.md) | [报告](../partial_topk/report_ablation.md) |
+| INT4 GEMM | [README](../int4_gemm/tmp/history/README.md) | [30点](../int4_gemm/report.md) | [报告](../int4_gemm/tmp/history/report_ablation.md) |
+| MoE routing | [README](../moe_routing/tmp/history/README.md) | [30点](../moe_routing/report.md) | [报告](../moe_routing/tmp/history/report_ablation.md) |
+| Norm＋INT8 | [README](../norm_quant/tmp/history/README.md) | [30点](../norm_quant/report.md) | [报告](../norm_quant/tmp/history/report_ablation.md) |
+| Attention dK/dV | [README](../attention_dkdv/tmp/history/README.md) | [32点](../attention_dkdv/report.md) | [报告](../attention_dkdv/tmp/history/report_ablation.md) |
+| Partial Top-K | [README](../partial_topk/tmp/history/README.md) | [30点](../partial_topk/report.md) | [报告](../partial_topk/tmp/history/report_ablation.md) |
 
 每个目录都有`ablation_plan.md`、`run_experiment.sh`及原始结果/哈希/CSV。消融保持r6最终选择、冻结源码和原baseline不变，性能必须先过数值/编译链核查；加入/移除是条件效应，存在交互，不相加为总收益。以下继续列历史协议与公共工具。
 
@@ -20,11 +20,11 @@
 
 | 实验 | 首轮协议 | 分算子报告与复现 |
 |---|---|---|
-| INT4 fused GEMM | [协议](../int4_gemm/optimization_plan.md) | [结果](../int4_gemm/report.md) / [复现](../int4_gemm/README.md) |
-| Grouped/biased routing | [协议](../moe_routing/optimization_plan.md) | [结果](../moe_routing/report.md) / [复现](../moe_routing/README.md) |
-| Norm+INT8 | [协议](../norm_quant/optimization_plan.md) | [结果及命令](../norm_quant/report.md) |
-| Attention dK/dV | [协议](../attention_dkdv/optimization_plan.md) | [结果](../attention_dkdv/report.md) / [复现](../attention_dkdv/README.md) |
-| Partial Top-K | [协议](../partial_topk/optimization_plan.md) | [结果及命令](../partial_topk/report.md) |
+| INT4 fused GEMM | [协议](../int4_gemm/tmp/history/optimization_plan.md) | [结果](../int4_gemm/report.md) / [复现](../int4_gemm/tmp/history/README.md) |
+| Grouped/biased routing | [协议](../moe_routing/tmp/history/optimization_plan.md) | [结果](../moe_routing/report.md) / [复现](../moe_routing/tmp/history/README.md) |
+| Norm+INT8 | [协议](../norm_quant/tmp/history/optimization_plan.md) | [结果及命令](../norm_quant/report.md) |
+| Attention dK/dV | [协议](../attention_dkdv/tmp/history/optimization_plan.md) | [结果](../attention_dkdv/report.md) / [复现](../attention_dkdv/tmp/history/README.md) |
+| Partial Top-K | [协议](../partial_topk/tmp/history/optimization_plan.md) | [结果及命令](../partial_topk/report.md) |
 
 `support.py`是Norm/Top-K共用的环境、编译、哈希与配对计时工具；`finalize.py`从最终原始JSON核验门槛、生成报告和optimized别名；不修改冻结源码或baseline。使用 `/root/venvs/ir-ops-dev/bin/python`，先隔离空闲GPU。同一设备不并发基准和sanitizer。
 

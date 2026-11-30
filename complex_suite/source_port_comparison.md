@@ -22,11 +22,11 @@
 
 | 算子 | 源码改动 | 编译后观察 | 实现与逐点报告 |
 |---|---|---|---|
-| INT4反量化＋GEMM（7点） | 共享low/high scale/zero；group标量化；公开uint32除余 | 7点可执行.text一致 | [源码](../int4_gemm/source_port/source_v1.py) / [报告](../int4_gemm/source_port/report.md) |
-| Grouped/biased MoE（8点） | 连续组mask用broadcast/reshape扩展到expert mask | 前端保留目标形状，消除dense membership；.text一致 | [源码](../moe_routing/source_port/membership_source_v1.py) / [报告](../moe_routing/source_port/report.md) |
-| Norm＋动态INT8（8点） | sum/max tuple reduce、amax因式分解、store .cs | 前端保留联合统计与cache hint；8点.text一致 | [源码](../norm_quant/source_port/source_v1.py) / [报告](../norm_quant/source_port/report.md) |
-| Attention dK/dV，D64（6点） | 将pT转FP16和dV dot移到dK之后 | 四组前端保留顺序；D64/D128均.text一致 | [源码](../attention_dkdv/source_port/frozen_port.py) / [报告](../attention_dkdv/source_port/report.md) |
-| 大N partial Top-K（6点） | 循环外编码有序uint32 key，循环内更新key和稳定index | 前端保留整数循环状态；local/merge均.text一致 | [源码](../partial_topk/source_port/source_v1.py) / [报告](../partial_topk/source_port/report.md) |
+| INT4反量化＋GEMM（7点） | 共享low/high scale/zero；group标量化；公开uint32除余 | 7点可执行.text一致 | [源码](../int4_gemm/tmp/source_port/source_v1.py) / [报告](../int4_gemm/tmp/source_port/report.md) |
+| Grouped/biased MoE（8点） | 连续组mask用broadcast/reshape扩展到expert mask | 前端保留目标形状，消除dense membership；.text一致 | [源码](../moe_routing/tmp/source_port/membership_source_v1.py) / [报告](../moe_routing/tmp/source_port/report.md) |
+| Norm＋动态INT8（8点） | sum/max tuple reduce、amax因式分解、store .cs | 前端保留联合统计与cache hint；8点.text一致 | [源码](../norm_quant/tmp/source_port/source_v1.py) / [报告](../norm_quant/tmp/source_port/report.md) |
+| Attention dK/dV，D64（6点） | 将pT转FP16和dV dot移到dK之后 | 四组前端保留顺序；D64/D128均.text一致 | [源码](../attention_dkdv/tmp/source_port/frozen_port.py) / [报告](../attention_dkdv/tmp/source_port/report.md) |
+| 大N partial Top-K（6点） | 循环外编码有序uint32 key，循环内更新key和稳定index | 前端保留整数循环状态；local/merge均.text一致 | [源码](../partial_topk/tmp/source_port/source_v1.py) / [报告](../partial_topk/tmp/source_port/report.md) |
 
 这里的指令一致性专指 ELF `.text` 代码段。源码文件位置、SSA命名和调试信息会改变IR文本或完整cubin，
 不能把`.text`一致偷换成完整cubin逐字节一致。源码自身导出TTIR再编译的一致性是另一项pipeline核验。

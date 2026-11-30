@@ -4,23 +4,27 @@ import hashlib
 import json
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[1]
-OP = ROOT / "layer_norm"
-
 
 def read(path):
     return json.loads(path.read_text())
 
 
 def render():
-    summary = read(OP / "ncu_steps/results/summary.json")
-    resources = read(OP / "results/ablation/resources.json")
+    from complex_suite.report_layout import evidence_path
+
+    summary = read(evidence_path("layer_norm/ncu_steps/results/summary.json"))
+    resources = read(evidence_path("layer_norm/results/ablation/resources.json"))
     assert (
         summary["evidence_grade"] == "C" and summary["verified_profile_launches"] == 28
     )
     assert summary["clock_control"] == "base" and summary["cache_control"] == "all"
     for name, expected in summary["sources"].items():
-        assert hashlib.sha256((OP / name).read_bytes()).hexdigest() == expected
+        assert (
+            hashlib.sha256(
+                evidence_path(Path("layer_norm") / name).read_bytes()
+            ).hexdigest()
+            == expected
+        )
     metrics = {(r["N"], r["variant"]): r["metrics"] for r in summary["records"]}
 
     def value(n, variant, metric):

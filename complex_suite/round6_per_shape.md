@@ -45,7 +45,7 @@ Shape顺序：`(M, N, K)`。保留r3 `group128`，r6未晋升。
 | (128, 11008, 4096) | 3.3296× |
 | (256, 4096, 4096) | 3.4584× |
 
-[该算子完整报告](../int4_gemm/multiround/r6/report.md)
+[该算子完整报告](../int4_gemm/tmp/multiround/r6/report.md)
 
 ## Grouped／biased MoE（30点）
 
@@ -84,7 +84,7 @@ Shape顺序：`(tokens, experts)`。r6 `batch4`；G=8、top_group=4、topK=8固�
 | (8192, 256) | 1.3929× |
 | (8192, 512) | 1.7463× |
 
-[该算子完整报告](../moe_routing/multiround/r6/report.md)
+[该算子完整报告](../moe_routing/tmp/multiround/r6/report.md)
 
 ## Norm＋动态INT8（30点）
 
@@ -123,7 +123,7 @@ Shape顺序：`(M, N)`。保留r2 `reciprocal_early`，r6未晋升。
 | (2048, 8192) | 1.0947× |
 | (2048, 16384) | 1.2762× |
 
-[该算子完整报告](../norm_quant/multiround/r6/report.md)
+[该算子完整报告](../norm_quant/tmp/multiround/r6/report.md)
 
 ## Attention dK／dV（32点）
 
@@ -164,7 +164,7 @@ Shape顺序：`(B, H, N, D, causal)`。D128采用r6 `dv_late`；D64保留原版�
 | (4, 8, 2048, 128, False) | 4.0050× |
 | (4, 8, 2048, 128, True) | 3.3408× |
 
-[该算子完整报告](../attention_dkdv/multiround/r6/report.md)
+[该算子完整报告](../attention_dkdv/tmp/multiround/r6/report.md)
 
 ## 大N partial Top-K（30点）
 
@@ -203,4 +203,4 @@ Shape顺序：`(M, N, K)`。r6 `merge_heads_packed_v2`，计时包含local＋mer
 | (128, 262144, 16) | 1.2833× |
 | (128, 1048576, 8) | 1.2877× |
 
-[该算子完整报告](../partial_topk/multiround/r6/report.md)
+[该算子完整报告](../partial_topk/tmp/multiround/r6/report.md)

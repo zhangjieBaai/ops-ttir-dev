@@ -1,5 +1,20 @@
 # Mean TTIR 优化
 
+## 顶层文件与复现
+
+FP16 连续张量 (M,N,K)=1x64x1024，配置组 g_cb65eb6965c4。报告覆盖多组形状。
+
+| 文件 | 冻结来源 | SHA256 |
+|---|---|---|
+| [original_triton.py](original_triton.py) | [tutorial.py](tmp/scripts/tutorial.py) | `8d2988672bbe3f99242dfa3209e3185f5805cbe145353d3c49398037d45de5e6` |
+| [baseline.ttir](baseline.ttir) | [ir/g_cb65eb6965c4/baseline.ttir](tmp/ir/g_cb65eb6965c4/baseline.ttir) | `3aabca5b13bb48fc5f7611e39695608d7b381642728d30505a3be497503296a6` |
+| [optimized.ttir](optimized.ttir) | [ir/g_cb65eb6965c4/r2_final.ttir](tmp/ir/g_cb65eb6965c4/r2_final.ttir) | `1d2c9cbf49f52955da5e66065bd4c2488ce224e9c58b628735301bd123c37b7b` |
+
+完整配置、阶段及选择依据见 [baseline.json](tmp/manifests/baseline.json)、[results/round2_finalist.json](tmp/results/round2_finalist.json)。
+精度、计时与复现命令见[实验说明](tmp/history/README.md)。在仓库根目录用 `./replay.sh <原命令及参数>` 执行其中的历史命令。
+单独导入冻结 Python 实现时，将本目录的 `tmp/scripts` 加入 `PYTHONPATH`，供 `frozen_extension` 导入使用。
+
+
 来源：FlagGems 的 mean_dim 实现。冻结原始启发式配置后导出 TTIR，连续输入视为 [M,N,K]，沿 N 取均值；只修改 K≥1024 的向量循环路径。基线的源码编译与 TTIR 编译产物一致。 上游源码：[Mean](https://github.com/flagos-ai/FlagGems/blob/ef8aea78fed8321c3e02a15bf31e847cd0579e4f/src/flag_gems/ops/mean.py)（链接固定到实验使用版本）。
 
 环境：官方Triton3.7.0/H100，FP16输入输出、FP32累加。向量路径BLOCK_SIZE_K=128、VEC_SIZE=8，8 warps / 3 stages / 1 CTA；其余路径/grid不变。30点，另有12个边界正确性点，7轮20ms。预分配CUDA graph设备时间，不含分配、编译和CPU launch。

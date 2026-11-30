@@ -68,8 +68,8 @@ PassNet 也是 B 的直接对照。其 §3.1 给定一组算子类型序列相�
 
 ### 2.4 从仓库里能直接核对的起点
 
-- **第一个开发探针用 residual RMSNorm + INT8。** 在归档的 `m128_n4096_w8` 优化输入产物中，`%z = x + residual` 的两个使用分支给归约准备输入，另一路将同一 FP32 值以 `sizePerThread=16 → 4` 转换后写回。对应源码位置的 PTX 在全局写回前有 `st.shared.v4.b32`、`bar.sync` 和 `ldmatrix`。可在保持地址、mask、cast 顺序和原始 load 次数的条件下比较原写回、让输出地址支路采用生产者布局，以及在输出布局中复制纯表达式的合法方案。只有转换消除后全 kernel 独立配对计时仍改善，才有性能证据。这个图已被查看，作为开发实例。[归档 TTGIR，第 47–61 行](../norm_quant/artifacts/ablation_v1/m128_n4096_w8/kernel/final/kernel.ttgir) · [对应 PTX，第 251–297 行](../norm_quant/artifacts/ablation_v1/m128_n4096_w8/kernel/final/kernel.ptx)
-- **负对照用 INT4 GEMM 的一个 epilogue。** 在归档的 `m16_n4096_k4096` 产物中，累加结果已经先从 FP32 截成 FP16，再从 MMA 转到 blocked 并写回。对这一处，“先缩位再转换”没有剩余动作。枚举器应返回已满足或跳过，不能故意调换顺序制造收益。这两项是 C 级结构核查，历史 TTIR 加速比不计入 A 或 B。[归档 TTGIR，第 219–221 行](../int4_gemm/ablation/artifacts/m16_n4096_k4096/final/kernel.ttgir)
+- **第一个开发探针用 residual RMSNorm + INT8。** 在归档的 `m128_n4096_w8` 优化输入产物中，`%z = x + residual` 的两个使用分支给归约准备输入，另一路将同一 FP32 值以 `sizePerThread=16 → 4` 转换后写回。对应源码位置的 PTX 在全局写回前有 `st.shared.v4.b32`、`bar.sync` 和 `ldmatrix`。可在保持地址、mask、cast 顺序和原始 load 次数的条件下比较原写回、让输出地址支路采用生产者布局，以及在输出布局中复制纯表达式的合法方案。只有转换消除后全 kernel 独立配对计时仍改善，才有性能证据。这个图已被查看，作为开发实例。[归档 TTGIR，第 47–61 行](../norm_quant/tmp/artifacts/ablation_v1/m128_n4096_w8/kernel/final/kernel.ttgir) · [对应 PTX，第 251–297 行](../norm_quant/tmp/artifacts/ablation_v1/m128_n4096_w8/kernel/final/kernel.ptx)
+- **负对照用 INT4 GEMM 的一个 epilogue。** 在归档的 `m16_n4096_k4096` 产物中，累加结果已经先从 FP32 截成 FP16，再从 MMA 转到 blocked 并写回。对这一处，“先缩位再转换”没有剩余动作。枚举器应返回已满足或跳过，不能故意调换顺序制造收益。这两项是 C 级结构核查，历史 TTIR 加速比不计入 A 或 B。[归档 TTGIR，第 219–221 行](../int4_gemm/tmp/ablation/artifacts/m16_n4096_k4096/final/kernel.ttgir)
 
 ## 3. A 的具体机制与可证伪假设
 

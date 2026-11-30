@@ -24,7 +24,7 @@
 | Attention dK/dV，`r1_dv_late`，D64六点 | 将概率转 FP16 和 dV dot 移到 dK dot 之后 | 1.1241× / **1.1214×** | 调整 `.to(tl.float16)` 和 `tl.dot` 的源码次序；下游保留情况未验证 |
 | 大 N partial Top-K，`ordered_carry_v3`，6点 | 有序 uint32 key 代替浮点选择状态；编码移出循环；循环传递并更新 key | 1.0827× / **1.0816×** | `bitcast`、位运算、uint32 `tl.max`、普通 `for` 循环变量 |
 
-Attention 共测12点，D128未获得稳定收益，保留 baseline；不能将表中 D64 数值当作全部12点的收益。Norm 最差点复测为 **0.9859×**，约1.4%回退，也保留在报告中。各任务测量边界不同，不计算跨算子总加速比。数值来源分别见 [INT4](../int4_gemm/results/analysis.json)、[MoE](../moe_routing/selection.json)、[Norm](../norm_quant/selection.json)、[Attention](../attention_dkdv/selection.json) 和 [Top-K](../partial_topk/selection.json)。
+Attention 共测12点，D128未获得稳定收益，保留 baseline；不能将表中 D64 数值当作全部12点的收益。Norm 最差点复测为 **0.9859×**，约1.4%回退，也保留在报告中。各任务测量边界不同，不计算跨算子总加速比。数值来源分别见 [INT4](../int4_gemm/tmp/results/analysis.json)、[MoE](../moe_routing/tmp/manifests/selection.json)、[Norm](../norm_quant/tmp/manifests/selection.json)、[Attention](../attention_dkdv/tmp/manifests/selection.json) 和 [Top-K](../partial_topk/tmp/manifests/selection.json)。
 
 **INT4：优化的是反量化过程中的重复数据流和索引计算。**
 
@@ -51,7 +51,7 @@ high = high.to(tl.float16)
 
 其他 program/tile 索引也可在有值域证明后改成 `tl.uint32`；这不等于可以对任意带负索引、负 stride 或可能溢出的表达式机械替换类型。N/M 尾部掩码仍需保留，不能把本轮完整 K tile 的条件推广到任意 K。
 
-这项优化在 TTIR 上删除了重复加载表达式，但不能仅凭 IR 行数断言 DRAM 读取字节减半；实际访存还受编译器合并和缓存影响。另一个试验将 FP16 cast 从 join/reshape 前移到后面，7点的可执行 `.text` 与基线相同，没有收益。这说明源码/IR 形式不同，不一定改变最终代码。[候选生成器](../int4_gemm/make_candidates.py) 和 [完整报告](../int4_gemm/report_round1.md) 保存了变换、前提和负结果。
+这项优化在 TTIR 上删除了重复加载表达式，但不能仅凭 IR 行数断言 DRAM 读取字节减半；实际访存还受编译器合并和缓存影响。另一个试验将 FP16 cast 从 join/reshape 前移到后面，7点的可执行 `.text` 与基线相同，没有收益。这说明源码/IR 形式不同，不一定改变最终代码。[候选生成器](../int4_gemm/tmp/scripts/make_candidates.py) 和 [完整报告](../int4_gemm/tmp/history/report_round1.md) 保存了变换、前提和负结果。
 
 **源码可表达性结论：可以，不需要 TTIR 独有操作。** 是否生成相同布局和相同加速比，需要独立源码复现；上述更紧凑的示意加载形状也不保证与本轮手改 TTIR 的形状完全相同。
 
@@ -72,7 +72,7 @@ selection_scores = tl.where(expert_selected, biased_scores, -float("inf"))
 
 候选保持两个 kernel 和工作区接口不变，只替换第二阶段的 membership 数据流。E256/E512 的第二阶段 shared memory 分别由1024/2048B降到16B，寄存器从32降到25/28，属于 C 级资源事实；不能把全部性能收益分摊给其中某一个数字。
 
-同时试过把 expert 的 max 和 tie-index min 合并为 tuple argmax。它能用 `tl.reduce((scores, ids), ..., combine_fn)` 表达，但完整主测几何平均只有约0.9975×，大 batch 约0.909×。尽管静态 barrier 数下降，整体仍可能变慢。它与 membership 的组合也没有超过单独 membership。[候选生成器](../moe_routing/make_candidates.py) 和 [完整报告](../moe_routing/report_round1.md) 保留了证据。
+同时试过把 expert 的 max 和 tie-index min 合并为 tuple argmax。它能用 `tl.reduce((scores, ids), ..., combine_fn)` 表达，但完整主测几何平均只有约0.9975×，大 batch 约0.909×。尽管静态 barrier 数下降，整体仍可能变慢。它与 membership 的组合也没有超过单独 membership。[候选生成器](../moe_routing/tmp/scripts/make_candidates.py) 和 [完整报告](../moe_routing/tmp/history/report_round1.md) 保留了证据。
 
 **源码可表达性结论：可以，公开 broadcast/reshape 足够。** 这里读取选中原始权重的是索引 `tl.load`，不是依赖 `tt.gather` 的隐藏布局属性；本轮也没有用 `efficient_layout`。
 
@@ -109,7 +109,7 @@ tl.store(S_ptr + row, scale, cache_modifier=".cs")
 
 最终 `stream_v1` **没有**采用在量化比值中消去 rho 的 `joint_cancel_v1`；它保持 `y/scale` 的计算路径，只重新组织统计量并添加 cache hint。不能把未采用的候选写成最终实现。
 
-上述恒等式不是严格的浮点逐位恒等式。合同在实验前允许 Q 相对 FP64 参考最多差1个量化码，另检查 scale、重构误差、Z 精确值和 Q 范围。因此这是满足预定容差合同的优化，不能宣称与基线的 INT8 输出逐位等价。`.cs` 是公开 API 参数，但其实际效果具有后端和架构相关性，不保证其他硬件同样获益。[候选生成器](../norm_quant/make_candidates.py) 和 [完整报告](../norm_quant/report_round1.md) 提供了组合及消融记录。
+上述恒等式不是严格的浮点逐位恒等式。合同在实验前允许 Q 相对 FP64 参考最多差1个量化码，另检查 scale、重构误差、Z 精确值和 Q 范围。因此这是满足预定容差合同的优化，不能宣称与基线的 INT8 输出逐位等价。`.cs` 是公开 API 参数，但其实际效果具有后端和架构相关性，不保证其他硬件同样获益。[候选生成器](../norm_quant/tmp/scripts/make_candidates.py) 和 [完整报告](../norm_quant/tmp/history/report_round1.md) 提供了组合及消融记录。
 
 **源码可表达性结论：可以。** tuple reduction 在公开 `tl.reduce` 中直接受支持，不需要手工构造私有 reduction region。减少统计依赖是结构事实；减少同步、降低寄存器或更快执行仍需检查实际编译产物。
 
@@ -131,7 +131,7 @@ dv += tl.dot(ppT, do)
 
 这不改变每个 accumulator 自身的累加次序，也不改变其 dot 输入的舍入点。本轮 TTIR 候选与基线输出逐位相同。变换改变了中间值、转换和 dot 的消费时序，不能笼统称为“所有值的生命周期都缩短了”。
 
-D64 六点主/复测约1.1241×/1.1214×。D128非因果整体接近1×，因果约0.937×，因此保留基线；其中因果 spill 从182降到160仍然变慢。这也是资源改善不能单独证明加速的反例。[候选生成器](../attention_dkdv/make_candidates.py) 和 [完整报告](../attention_dkdv/report_round1.md) 记录了真实范围。
+D64 六点主/复测约1.1241×/1.1214×。D128非因果整体接近1×，因果约0.937×，因此保留基线；其中因果 spill 从182降到160仍然变慢。这也是资源改善不能单独证明加速的反例。[候选生成器](../attention_dkdv/tmp/scripts/make_candidates.py) 和 [完整报告](../attention_dkdv/tmp/history/report_round1.md) 记录了真实范围。
 
 **源码可表达性结论：能表达预期计算次序；尚未验证源码路径是否产生同样的有利编译结果。** 两个独立计算在 Python 文件里的前后位置，不构成最终 GPU 调度的强制约束。直接改 TTIR 的优势是精确指定进入后续 lowering 的实验输入，而不是保证物理指令顺序；后续 passes 仍可重排。这里不能把“从源码复现尚未验证”写成“源码无法实现”。
 
@@ -178,7 +178,7 @@ for step in range(K):
 
 实际候选 PTX 出现 `redux.sync.max.u32`，这是 C 级静态证据。源码写 `tl.max(uint32)` 能表达 unsigned max 语义，却不能在所有配置和后端上保证一定选用该条 NVIDIA 指令。本轮没有用内联 PTX 强行指定它。
 
-合同为值数值精确、indices严格精确，**±0等价，不要求保留零符号位**；覆盖尾块不足K、ties、subnormal和最低有限值，不覆盖 NaN/Inf。源码表达还必须保留这些边界，不能仅用随机正数证明等价。[有序 key 生成器](../partial_topk/make_ordered.py)、[循环状态生成器](../partial_topk/make_carry.py) 和 [完整报告](../partial_topk/report_round1.md) 保存了证据。
+合同为值数值精确、indices严格精确，**±0等价，不要求保留零符号位**；覆盖尾块不足K、ties、subnormal和最低有限值，不覆盖 NaN/Inf。源码表达还必须保留这些边界，不能仅用随机正数证明等价。[有序 key 生成器](../partial_topk/tmp/scripts/make_ordered.py)、[循环状态生成器](../partial_topk/tmp/scripts/make_carry.py) 和 [完整报告](../partial_topk/tmp/history/report_round1.md) 保存了证据。
 
 **源码可表达性结论：可以。** 改变 loop-carried SSA 类型本身不意味着超出源码能力；这里可以通过在循环前初始化 uint32 变量、循环中保持该类型来表达。
 

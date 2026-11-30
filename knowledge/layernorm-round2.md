@@ -14,7 +14,7 @@ H100/SM90，官方 Triton 3.7.0、无 FlagTree；FP16 输入/输出、FP32 累�
 | 最终资源 | 80→48 registers/thread，spill 2→0 | C，编译/加载资源记录 |
 | 相对 parent 的分布 | 22/30点更快，最大回退3.63% | A，不能只报告平均数 |
 
-[A级主测](../layer_norm/results/round2/full_stable.json)、[独立复测](../layer_norm/results/round2/independent_repeat.json)、[资源](../layer_norm/results/round2/resources.json)、[选择记录](../layer_norm/results/round2/selection.json)、[完整报告](../layer_norm/report_round2.md)。主测 JSON 中 `optimized` 是**当时的第一轮 parent**，不能按今天的 `ir/optimized.ttir` 解释它。
+[A级主测](../layer_norm/tmp/results/round2/full_stable.json)、[独立复测](../layer_norm/tmp/results/round2/independent_repeat.json)、[资源](../layer_norm/tmp/results/round2/resources.json)、[选择记录](../layer_norm/tmp/results/round2/selection.json)、[完整报告](../layer_norm/tmp/history/report_round2.md)。主测 JSON 中 `optimized` 是**当时的第一轮 parent**，不能按今天的 `ir/optimized.ttir` 解释它。
 
 ## 有效经验
 
@@ -24,7 +24,7 @@ H100/SM90，官方 Triton 3.7.0、无 FlagTree；FP16 输入/输出、FP32 累�
 
 最终候选使用1024/2048/3072/4096/6144/8192/10240/12288/14336/16384范围；N≤3072用1024分组，其他用2048分组，N≤1024的实际宽度为1024。这些阈值来自本轮数据，并非其他算子的默认配置。
 
-**证据**：完整组合为A级1.4397×；资源为C级48寄存器、无spill。构造方法见 [`grouped_body()` / `grouped()`](../layer_norm/make_round2.py)，产物见 [`r2_mixed_stream.ttir`](../layer_norm/ir/r2_mixed_stream.ttir)。
+**证据**：完整组合为A级1.4397×；资源为C级48寄存器、无spill。构造方法见 [`grouped_body()` / `grouped()`](../layer_norm/tmp/scripts/make_round2.py)，产物见 [`r2_mixed_stream.ttir`](../layer_norm/tmp/ir/r2_mixed_stream.ttir)。
 
 **可迁移判断**：不要只问“tile多大”，还要问多少中间值同时存活、循环有多少次、尾部有多少无效工作。窄分组可能降低状态量，却增加循环和地址成本，必须在同一矩阵验证。
 
@@ -52,7 +52,7 @@ H100/SM90，官方 Triton 3.7.0、无 FlagTree；FP16 输入/输出、FP32 累�
 
 **证据**：B级同会话完整矩阵对照，2048流式版尚未独立复测；混合版的最终总收益另有A级复测。两版均48寄存器、无spill。改动范围以外也可能因全局编译布局变化而有细小差异，不能假设机器码绝对不变。
 
-来源：[full_stable.json](../layer_norm/results/round2/full_stable.json)、[生成器](../layer_norm/make_round2.py)。**可迁移判断**：先按逐shape差距挑范围，再比较整体资源档位和全部测试点，避免用一个宽分支损害其他分支。
+来源：[full_stable.json](../layer_norm/tmp/results/round2/full_stable.json)、[生成器](../layer_norm/tmp/scripts/make_round2.py)。**可迁移判断**：先按逐shape差距挑范围，再比较整体资源档位和全部测试点，避免用一个宽分支损害其他分支。
 
 ### E4. 缓存提示要随数据用途设计，但单项收益需要单独对照
 
@@ -72,7 +72,7 @@ H100/SM90，官方 Triton 3.7.0、无 FlagTree；FP16 输入/输出、FP32 累�
 | 8704 | 62.752 | 50.144 | 2.011 / 2.417 |
 | 15872 | 89.664 | 97.696 | 2.723 / 2.494 |
 
-**证据为C级机制线索**：[NCU摘要](../layer_norm/results/round2/ncu_finalists_summary.json)、[原始报告](../layer_norm/results/round2/ncu_finalists.ncu-rep)。中等N变快，大N却变慢；因此occupancy不能单独作为目标。不能将NCU固定时钟/清缓存耗时替换成常规CUDA graph计时。
+**证据为C级机制线索**：[NCU摘要](../layer_norm/tmp/results/round2/ncu_finalists_summary.json)、[原始报告](../layer_norm/tmp/results/round2/ncu_finalists.ncu-rep)。中等N变快，大N却变慢；因此occupancy不能单独作为目标。不能将NCU固定时钟/清缓存耗时替换成常规CUDA graph计时。
 
 可复用的顺序：编译资源 → 实际occupancy和访存/依赖指标 → 检查目标指令 → 正常配对计时 → 完整矩阵与独立复测。工具用法见 [diagnosis.md](diagnosis.md)。
 
@@ -91,7 +91,7 @@ H100/SM90，官方 Triton 3.7.0、无 FlagTree；FP16 输入/输出、FP32 累�
 | 只删调试loc | `.text`相同（C），初筛约1.000×（B） | 是阅读/比较辅助，不是算术或访存优化；完整cubin可因debug不同 |
 | 只做倒数复用/rsqrt | 首轮`arithmetic`初筛约1.009×（B） | 可作为廉价候选，不能预设是主要瓶颈；压力误差检查仍必要 |
 
-来源：[初筛1](../layer_norm/results/round2/screen_batch1.json)、[初筛2](../layer_norm/results/round2/screen_batch2.json)、[资源](../layer_norm/results/round2/resources.json)、[NCU初批](../layer_norm/results/round2/ncu_batch1_summary.json)、[编译失败日志](../layer_norm/results/round2/compile_v2.log)、[首轮初筛](../layer_norm/results/screening.json)。
+来源：[初筛1](../layer_norm/tmp/results/round2/screen_batch1.json)、[初筛2](../layer_norm/tmp/results/round2/screen_batch2.json)、[资源](../layer_norm/tmp/results/round2/resources.json)、[NCU初批](../layer_norm/tmp/results/round2/ncu_batch1_summary.json)、[编译失败日志](../layer_norm/tmp/results/round2/compile_v2.log)、[首轮初筛](../layer_norm/tmp/results/screening.json)。
 
 ## 流程中的教训
 
@@ -99,7 +99,7 @@ H100/SM90，官方 Triton 3.7.0、无 FlagTree；FP16 输入/输出、FP32 累�
 
 第一次完整测试在N=1024上出现同一baseline约31–68µs的漂移，原因未确定。该次运行被中止并整轮排除，原始部分结果仍保留。后续所有版本都加相同的untimed graph稳定阶段，再重跑整个矩阵并独立复测。
 
-证据：[measurement_validity.json](../layer_norm/results/round2/measurement_validity.json)、[被弃用样本](../layer_norm/results/round2/full_benchmark.json)、[有效主测](../layer_norm/results/round2/full_stable.json)。预热参数是 `--stabilize-ms 100`，实际调用graph benchmark的rep参数，不是保证固定100ms墙钟等待。预热不证明无干扰，也不能倒推最初漂移一定由NCU、时钟或其他进程造成。
+证据：[measurement_validity.json](../layer_norm/tmp/results/round2/measurement_validity.json)、[被弃用样本](../layer_norm/tmp/results/round2/full_benchmark.json)、[有效主测](../layer_norm/tmp/results/round2/full_stable.json)。预热参数是 `--stabilize-ms 100`，实际调用graph benchmark的rep参数，不是保证固定100ms墙钟等待。预热不证明无干扰，也不能倒推最初漂移一定由NCU、时钟或其他进程造成。
 
 ### P2. 明确baseline与parent两个参照
 
@@ -111,13 +111,13 @@ H100/SM90，官方 Triton 3.7.0、无 FlagTree；FP16 输入/输出、FP32 累�
 
 B级补充同协议观测中，用同一原生baseline重算，LLIR几何约1.412×、本轮TTIR约1.440×，优化版耗时几何比约0.981。LLIR候选仍来自旧离线后端，比较没有独立重复，不能据此判定层级的普遍优劣。不得再拿旧LLIR自身较慢baseline的1.476×与新TTIR的1.440×直接比较。
 
-来源：[llir_comparison.json](../layer_norm/results/round2/llir_comparison.json)、[baseline审计](../layer_norm/baseline_audit.md)。
+来源：[llir_comparison.json](../layer_norm/tmp/results/round2/llir_comparison.json)、[baseline审计](../layer_norm/tmp/history/baseline_audit.md)。
 
 ### P4. 测试入口也会失败，不能把脚本失败记成kernel失败
 
 独立复测第一次因验证文件没有parent名称 `tile_dispatch_math_v2` 而在计时前抛出 `KeyError`。修复时核对它与当时`optimized`的TTIR字节/哈希一致，登记验证别名并使用新验证文件，随后重新运行；没有修改kernel或补造性能样本。
 
-来源：[失败日志](../layer_norm/results/round2/independent_repeat.log)、[别名来源](../layer_norm/results/round2/accuracy_finalists.json)、[成功复测](../layer_norm/results/round2/independent_repeat_v2.log)。验证记录应以**不可变候选名和内容哈希**为身份；`optimized.ttir`是可更新别名，不能单独作为长期身份。
+来源：[失败日志](../layer_norm/tmp/results/round2/independent_repeat.log)、[别名来源](../layer_norm/tmp/results/round2/accuracy_finalists.json)、[成功复测](../layer_norm/tmp/results/round2/independent_repeat_v2.log)。验证记录应以**不可变候选名和内容哈希**为身份；`optimized.ttir`是可更新别名，不能单独作为长期身份。
 
 ## 给新算子的行动建议
 

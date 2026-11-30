@@ -1,5 +1,20 @@
 # Logsumexp TTIR 优化
 
+## 顶层文件与复现
+
+FP16 连续张量 (M,N,K)=1x128x1，配置组 g_c6892bb035fa。报告覆盖多组形状。
+
+| 文件 | 冻结来源 | SHA256 |
+|---|---|---|
+| [original_triton.py](original_triton.py) | [tutorial.py](tmp/scripts/tutorial.py) | `38f4cc2b2d8f4149a6c84ddc905ae979d04700efd47f15eec53878c291d4725f` |
+| [baseline.ttir](baseline.ttir) | [ir/g_c6892bb035fa/baseline.ttir](tmp/ir/g_c6892bb035fa/baseline.ttir) | `74e192f9963176652717d2638dc6c7cb88650d71e9d68d9914c447b5fce2202f` |
+| [optimized.ttir](optimized.ttir) | [ir/g_c6892bb035fa/optimized.ttir](tmp/ir/g_c6892bb035fa/optimized.ttir) | `39e283bcb6116b3bf7319e2eafc5957db13f6c69f226ff5a0fd8c39e4824d839` |
+
+完整配置、阶段及选择依据见 [baseline.json](tmp/manifests/baseline.json)、[results/selection_round4.json](tmp/results/selection_round4.json)。
+精度、计时与复现命令见[实验说明](tmp/history/README.md)。在仓库根目录用 `./replay.sh <原命令及参数>` 执行其中的历史命令。
+单独导入冻结 Python 实现时，将本目录的 `tmp/scripts` 加入 `PYTHONPATH`，供 `frozen_extension` 导入使用。
+
+
 来源：FlagGems 的 logsumexp 实现，包含内层与非内层归约路径。按原启发式配置导出 TTIR 后优化，基线与优化版共享 Triton 原生编译链和主机接口。 上游源码：[Logsumexp](https://github.com/flagos-ai/FlagGems/blob/ef8aea78fed8321c3e02a15bf31e847cd0579e4f/src/flag_gems/ops/logsumexp.py)（链接固定到实验使用版本）。
 
 环境：官方Triton3.7.0/H100，连续FP16输入输出、FP32指数与累加。输入视为[M,N,K]，沿N归约，K=1为内层、K=64为非内层；原配置族固定，30点，7轮20ms。预分配CUDA graph设备时间，不含分配、编译和CPU launch。

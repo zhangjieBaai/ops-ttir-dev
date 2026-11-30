@@ -188,7 +188,7 @@ scf.if %fits0 {
 
 **本轮做法**：N≤3072用1024分组，其余用2048；常用范围静态展开，超出范围用动态循环。mean显式`.ca`普通load、variance默认load、Y用`.cs`store。保持中心化方差算法和同一签名/grid/options，不用maxnreg强压资源。
 
-**证据**：整个组合为A：完整30点/7轮几何1.4397×，独立进程30点/5轮1.4395×；parent同轮1.2952×。资源为C：80→48寄存器、spill 2→0；不把全部收益归因于寄存器。来源：[主测](../layer_norm/results/round2/full_stable.json)、[复测](../layer_norm/results/round2/independent_repeat.json)、[资源](../layer_norm/results/round2/resources.json)。
+**证据**：整个组合为A：完整30点/7轮几何1.4397×，独立进程30点/5轮1.4395×；parent同轮1.2952×。资源为C：80→48寄存器、spill 2→0；不把全部收益归因于寄存器。来源：[主测](../layer_norm/tmp/results/round2/full_stable.json)、[复测](../layer_norm/tmp/results/round2/independent_repeat.json)、[资源](../layer_norm/tmp/results/round2/resources.json)。
 
 **代价和边界**：代码展开增大，加载次数/循环工作可能增加；相对parent仅22/30点更快，最大回退3.63%。它不是“只要低寄存器就更快”的结论，也不是所有算子都需要三遍遍历或尺寸分派。
 
@@ -200,7 +200,7 @@ scf.if %fits0 {
 
 **做什么**：只调整差距集中的尺寸区间，观察整体kernel是否跨寄存器档位，并用区间外用例防止编译布局变化引起退步。
 
-**证据**：B级同会话30点/7轮，`r2_fine2048_stream`→`r2_mixed_stream`，两版均48寄存器/0 spill；N=2560耗时16.526→15.264µs，N=3072为20.340→20.077µs。第一版未独立复测，不能把最终组合的A级证据转给单项收益。来源：[主测](../layer_norm/results/round2/full_stable.json)、[`small_chunk`生成逻辑](../layer_norm/make_round2.py)。
+**证据**：B级同会话30点/7轮，`r2_fine2048_stream`→`r2_mixed_stream`，两版均48寄存器/0 spill；N=2560耗时16.526→15.264µs，N=3072为20.340→20.077µs。第一版未独立复测，不能把最终组合的A级证据转给单项收益。来源：[主测](../layer_norm/tmp/results/round2/full_stable.json)、[`small_chunk`生成逻辑](../layer_norm/tmp/scripts/make_round2.py)。
 
 **边界**：这里按N≤3072改成1024分组；其他算子须重新选择阈值。分支外的逻辑不变不保证全局寄存器分配和最终指令布局不变。
 
@@ -219,7 +219,7 @@ scf.if %fits0 {
 
 **合法性先于性能**：逐处证明被除数非负、除数严格为正，并核查前置加法/乘法的范围不会溢出后变成负值。检查必须覆盖所有实际执行的 lane，包括最终 store 被 mask 的尾部 lane。运行时参数“通常为正”或只验证最终有效输出，不足以支持替换；有负 stride、负索引、零除数或不明溢出范围时不能直接套用。不要把 MM 生成器中的批量文本替换作为其他算子的默认做法。
 
-**本次实例**：MM 的 `BM×BN×BK=128×32×64`、`GROUP_M=8`、4 warps、4 stages、1 CTA，FP16 / H100 SM90 / 官方 Triton 3.7.0。最终候选 `r1_unsigned` 只改了5处除法和4处取余：tile 数、program ID 分组映射、A行/B列索引取模和K循环次数。冻结契约中的正尺寸、对齐、合法 grid 与存储偏移范围用于核查这些操作的值域；浮点 dot、加载掩码、累加顺序、tile、编译配置和 shape 到配置组的映射均不变。见 [baseline](../mm/ir/bm128_bn32_bk64_g8_w4_s4/baseline.ttir)、[最终 TTIR](../mm/ir/bm128_bn32_bk64_g8_w4_s4/optimized.ttir) 和 [生成器](../mm/make_round1.py)。
+**本次实例**：MM 的 `BM×BN×BK=128×32×64`、`GROUP_M=8`、4 warps、4 stages、1 CTA，FP16 / H100 SM90 / 官方 Triton 3.7.0。最终候选 `r1_unsigned` 只改了5处除法和4处取余：tile 数、program ID 分组映射、A行/B列索引取模和K循环次数。冻结契约中的正尺寸、对齐、合法 grid 与存储偏移范围用于核查这些操作的值域；浮点 dot、加载掩码、累加顺序、tile、编译配置和 shape 到配置组的映射均不变。见 [baseline](../mm/tmp/ir/bm128_bn32_bk64_g8_w4_s4/baseline.ttir)、[最终 TTIR](../mm/tmp/ir/bm128_bn32_bk64_g8_w4_s4/optimized.ttir) 和 [生成器](../mm/tmp/scripts/make_round1.py)。
 
 **证据分层**：
 
@@ -229,7 +229,7 @@ scf.if %fits0 {
 
 **反例与范围**：同一轮其他组没有形成可接受收益。有效初筛中，32×64×32组约0.9792×、64×128×64组约0.9472×、128×128×32组约0.8740×；这些是 **B级初筛回退**，不是最终全域结论。大tile组部分A/A控制无效，状态为未建立可靠收益，不能把它算作已测性能失败或成功。最终仅这一组使用 `r1_unsigned`，其他5组保留baseline，**没有MM全部31点可靠加速的结论**。
 
-**迁移办法**：先列出索引除余及其值域，再做独立候选；按同组完整配置编译，检查实际 PTX/可执行指令、正确性、边界与 sanitizer，最后做配对计时和独立复测。无符号语义可能减少符号处理，但不能承诺更少指令必然更快，也不能将本组的收益百分比推广到其他 tile、设备或编译器。原始证据与逐点数据见 [MM首轮报告](../mm/report_round1.md) 和 [证据索引](evidence-index.md#mm-无符号索引改写的分组证据)。
+**迁移办法**：先列出索引除余及其值域，再做独立候选；按同组完整配置编译，检查实际 PTX/可执行指令、正确性、边界与 sanitizer，最后做配对计时和独立复测。无符号语义可能减少符号处理，但不能承诺更少指令必然更快，也不能将本组的收益百分比推广到其他 tile、设备或编译器。原始证据与逐点数据见 [MM首轮报告](../mm/tmp/history/report_round1.md) 和 [证据索引](evidence-index.md#mm-无符号索引改写的分组证据)。
 
 ---
 

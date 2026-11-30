@@ -1,5 +1,19 @@
 # Grouped／biased MoE routing TTIR 优化
 
+## 顶层文件与复现
+
+E=256、4 warps，例如 16 tokens。顶层展示 stage1 的组分数计算；完整运行还包括 stage2 的组和专家选择。
+
+| 文件 | 冻结来源 | SHA256 |
+|---|---|---|
+| [original_triton.py](original_triton.py) | [frozen_kernels.py](tmp/scripts/frozen_kernels.py) | `f466fc3148d7e617b0a51f07402e3ec95b5eb7ff03f62cb6a1df5663c66afc59` |
+| [baseline.ttir](baseline.ttir) | [multiround/r6/ir/e256_w4/baseline_s1.ttir](tmp/multiround/r6/ir/e256_w4/baseline_s1.ttir) | `480213e9b84efb96c2b1d0fd3335c21a845329a0eb614882e0c5a59a744950ad` |
+| [optimized.ttir](optimized.ttir) | [multiround/r6/ir/e256_w4/optimized_s1.ttir](tmp/multiround/r6/ir/e256_w4/optimized_s1.ttir) | `9a2a35ea73e7fe5f65d951d2cc3ec54bf3a162d8598e1c10426151cca0204c57` |
+
+完整配置、阶段及选择依据见 [multiround/r6/manifest30.json](tmp/multiround/r6/manifest30.json)、[multiround/r6/selection.json](tmp/multiround/r6/selection.json)、[ablation_v1/manifest.json](tmp/ablation_v1/manifest.json)。
+精度、计时与复现命令见[实验说明](tmp/history/README.md)。在仓库根目录用 `./replay.sh <原命令及参数>` 执行其中的历史命令。
+
+
 来源：FlagGems 面向 NVIDIA Hopper 的 grouped/biased top-k routing 实现。基线保留两个设备 kernel：第一阶段计算 8 个连续专家组的带 bias 最高两分之和，第二阶段选择 4 个组、8 个专家，并使用未加 bias 的 sigmoid 分数生成归一化权重。 上游源码：[Hopper grouped top-k](https://github.com/flagos-ai/FlagGems/blob/ef8aea78fed8321c3e02a15bf31e847cd0579e4f/src/flag_gems/runtime/backend/_nvidia/hopper/grouped_topk.py)（链接固定到实验使用版本）。
 
 环境：官方Triton3.7.0，H100，FP32，E=256/512、各15个tokens点；固定4 warps / 3 stages / 1 CTA。保留原两次launch、grid和workspace，同分优先小索引。预分配CUDA graph设备计时，不含分配、编译或CPU launch，配对计时与A/A检查通过。

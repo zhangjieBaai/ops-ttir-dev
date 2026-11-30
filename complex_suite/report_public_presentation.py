@@ -85,9 +85,11 @@ def overview(operators):
     ]
     assert len(operators) == len(OVERVIEW) == 13
     for operator in operators:
-        name, source = OVERVIEW[operator["operator"]]
+        op = operator["operator"]
+        name, source = OVERVIEW[op]
+        report = op.replace("/", "_") + "/report.md"
         lines.append(
-            f"| {name} | {operator['arithmetic']:.6f}× | {operator['geometric']:.6f}× | {source} |"
+            f"| [{name}]({report}) | {operator['arithmetic']:.6f}× | {operator['geometric']:.6f}× | {source} |"
         )
     lines.extend(
         [

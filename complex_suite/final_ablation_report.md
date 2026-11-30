@@ -4,11 +4,11 @@
 
 | 算子 | shape数 | 主测 | 独立复测 | 本次协议 |
 |---|---:|---:|---:|---|
-| [INT4反量化＋GEMM](../int4_gemm/report_ablation.md) | 30 | 2.527885× | 2.531543× | 7/5轮，20ms，GPU0/1 |
-| [Grouped/biased MoE](../moe_routing/report_ablation.md) | 30 | 1.542132× | 1.539492× | 5/3轮，10ms，GPU2/3 |
-| [Residual RMSNorm＋INT8](../norm_quant/report_ablation.md) | 30 | 1.433742× | 1.436816× | 7/5轮，20ms，GPU6串行 |
-| [Attention dK/dV](../attention_dkdv/report_ablation.md) | 32 | 1.800224× | 1.797149× | 7/5轮，20ms，GPU4/5，1200MHz |
-| [Partial Top-K](../partial_topk/report_ablation.md) | 30 | 1.275797× | 1.271497× | 7/5轮，20ms，GPU7/1 |
+| [INT4反量化＋GEMM](../int4_gemm/tmp/history/report_ablation.md) | 30 | 2.527885× | 2.531543× | 7/5轮，20ms，GPU0/1 |
+| [Grouped/biased MoE](../moe_routing/tmp/history/report_ablation.md) | 30 | 1.542132× | 1.539492× | 5/3轮，10ms，GPU2/3 |
+| [Residual RMSNorm＋INT8](../norm_quant/tmp/history/report_ablation.md) | 30 | 1.433742× | 1.436816× | 7/5轮，20ms，GPU6串行 |
+| [Attention dK/dV](../attention_dkdv/tmp/history/report_ablation.md) | 32 | 1.800224× | 1.797149× | 7/5轮，20ms，GPU4/5，1200MHz |
+| [Partial Top-K](../partial_topk/tmp/history/report_ablation.md) | 30 | 1.275797× | 1.271497× | 7/5轮，20ms，GPU7/1 |
 
 每个shape先取同轮baseline/候选比值中位数，随后跨shape求几何平均。同卡不并发GPU任务，跨卡只比较各自会话内的配对比；不跨卡比较绝对时延。INT4释放GPU1后用于Top-K复测。Attention运行结束已恢复自动频率。原r6表与本次消融表属于不同会话，数值小幅变化不代表重新优化。
 
@@ -28,8 +28,8 @@
 
 先读各算子README和ablation_plan，再设置独占GPU执行对应run_experiment.sh，使用全新结果ID。各自的报告生成器核查原始样本和哈希；本索引再核验所有源文件哈希，生成命令：`python complex_suite/report_final_ablation.py`。
 
-[INT4反量化＋GEMM汇总](../int4_gemm/ablation/results/v2_summary.json) · [实验入口](../int4_gemm/README.md)
-[Grouped/biased MoE汇总](../moe_routing/ablation_v1/summary.json) · [实验入口](../moe_routing/README.md)
-[Residual RMSNorm＋INT8汇总](../norm_quant/ablation_v1/summary.json) · [实验入口](../norm_quant/README.md)
-[Attention dK/dV汇总](../attention_dkdv/results/ablation_v2/summary/summary.json) · [实验入口](../attention_dkdv/README.md)
-[Partial Top-K汇总](../partial_topk/ablation_v1/summary.json) · [实验入口](../partial_topk/README.md)
+[INT4反量化＋GEMM汇总](../int4_gemm/tmp/ablation/results/v2_summary.json) · [实验入口](../int4_gemm/tmp/history/README.md)
+[Grouped/biased MoE汇总](../moe_routing/tmp/ablation_v1/summary.json) · [实验入口](../moe_routing/tmp/history/README.md)
+[Residual RMSNorm＋INT8汇总](../norm_quant/tmp/ablation_v1/summary.json) · [实验入口](../norm_quant/tmp/history/README.md)
+[Attention dK/dV汇总](../attention_dkdv/tmp/results/ablation_v2/summary/summary.json) · [实验入口](../attention_dkdv/tmp/history/README.md)
+[Partial Top-K汇总](../partial_topk/tmp/ablation_v1/summary.json) · [实验入口](../partial_topk/tmp/history/README.md)
