@@ -1,0 +1,82 @@
+"""Replay one archived baseline or TTIR candidate without graph capture."""
+
+import argparse
+import json
+import os
+
+import cases
+import native
+import torch
+from accuracy import verify
+from freeze import HERE, digest
+
+
+def prepare(op, index, candidate, base_tag, rows=None):
+    base = json.loads(
+        (HERE / "results" / base_tag / op / f"{index:02}.json").read_text()
+    )
+    shape = cases.MATRIX[op]["shapes"][index]
+    assert base["status"] == "PASS" and shape == base["shape"]
+    config = None
+    if op == "mm":
+        path = HERE / "results/mm_autotune_v1" / f"{index:02}.json"
+        config = json.loads(path.read_text())["selected"]
+    case = cases.make(op, shape, cases.load(op), mm_config=config, profile=base_tag)
+    compiled, launches = [], []
+    if candidate != "baseline":
+        record = json.loads(
+            (
+                HERE / "results" / candidate / "main" / op / f"{index:02}.json"
+            ).read_text()
+        )
+        assert record["shape"] == shape and record["status"] in (
+            "MEASURED",
+            "IDENTICAL_BINARY",
+        )
+    if rows is not None:
+        assert op in ("layer_norm", "layer_norm_backward_dx") and 0 < rows <= shape[0]
+        # Neither kernel takes M as an argument. Only the row grid and allocation shrink.
+        shape = [rows, shape[1]]
+        case = cases.make(op, shape, cases.load(op), profile=base_tag)
+    for idx, (step, stage) in enumerate(zip(case.steps, base["stages"], strict=True)):
+        path = native.path_for(op, stage["key"], candidate)
+        expected = (
+            stage["source"]["ttir"]
+            if candidate == "baseline"
+            else record["stages"][idx]["candidate"]
+        )
+        assert digest(path.read_bytes()) == expected
+        expected_grid = tuple(stage["grid"]) if rows is None else (rows, 1, 1)
+        assert expected_grid == step[1]
+        kernel = native.from_file(path, stage["options"], stage["abi"])
+        compiled.append(
+            dict(name=stage["name"], ttir=expected, binary=digest(kernel.kernel))
+        )
+        launches.append(native.launcher(kernel, step, stage))
+    return case, shape, compiled, launches
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("op")
+    parser.add_argument("index", type=int)
+    parser.add_argument("candidate")
+    parser.add_argument(
+        "--base-tag", default=os.getenv("TTIR_REPLAY_BASE", "baseline_v2")
+    )
+    parser.add_argument("--rows", type=int, default=os.getenv("TTIR_REPLAY_ROWS"))
+    args = parser.parse_args()
+    torch.set_num_threads(4)
+    torch.manual_seed(42)
+    native.init()
+    case, shape, compiled, launches = prepare(
+        args.op, args.index, args.candidate, args.base_tag, args.rows
+    )
+    case.clear()
+    for launch in launches:
+        launch()
+    print(
+        json.dumps(
+            dict(shape=shape, stages=compiled, accuracy=verify(args.op, shape, case))
+        )
+    )

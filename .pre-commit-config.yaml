@@ -1,6 +1,7 @@
 exclude: |
   (?x)^(
     [^/]+/original_triton\.py$
+    | ascend_ttir/source/(moe_routing|norm_quant)\.py$
     | mean/tmp/(scripts/(tutorial|frozen_(extension|heuristics))\.py$|upstream/|setup_attempts/)
     | (sum|logsumexp)/tmp/scripts/frozen_(extension|heuristics)\.py$
     | (layer_norm|layer_norm_backward_dx|mm|vector_add|logsumexp|sum)/tmp/scripts/tutorial\.py$
