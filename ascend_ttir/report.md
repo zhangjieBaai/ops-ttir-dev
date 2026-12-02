@@ -18,7 +18,7 @@
 | var_mean | 30 | 30 | 0 | 30 | 1.0100× | 1.0131× | 缩窄 Welford 内核索引 |
 | vector_add | 16 | 16 | 0 | 16 | 1.0007× | 1.0004× | 整块使用无掩码加载和存储 |
 
-[逐点 TTIR、参数及原始样本](shape_results.json) · [冻结矩阵](matrix.json) · [复现](README.md)
+[后续三项归一化优化实验](h100_port/report.md) · [逐点 TTIR、参数及原始样本](shape_results.json) · [冻结矩阵](matrix.json) · [复现](README.md)
 
 | 算子 | 额外压力用例两侧均通过 | 工具实际检查的阶段及模式 | 工具和数值均通过 |
 |---|---:|---:|---:|

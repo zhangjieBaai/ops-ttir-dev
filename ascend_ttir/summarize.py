@@ -147,6 +147,7 @@ def report():
     lines.extend(
         [
             "",
+            "[后续三项归一化优化实验](h100_port/report.md) · "
             "[逐点 TTIR、参数及原始样本](shape_results.json) · [冻结矩阵](matrix.json) · [复现](README.md)",
             "",
             "| 算子 | 额外压力用例两侧均通过 | 工具实际检查的阶段及模式 | 工具和数值均通过 |",

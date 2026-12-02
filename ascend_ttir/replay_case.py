@@ -12,6 +12,39 @@ from freeze import HERE, digest
 
 
 def prepare(op, index, candidate, base_tag, rows=None):
+    if candidate in ("h100_port", "h100_port_parent"):
+        record = json.loads(
+            (HERE / "h100_port/main" / op / f"{index:02}.json").read_text()
+        )
+        assert (
+            record["status"] == "MEASURED"
+            and record["shape"] == cases.MATRIX[op]["shapes"][index]
+        )
+        shape = list(record["shape"])
+        if rows is not None:
+            shape[0] = min(shape[0], rows)
+        case = cases.make(op, shape, cases.load(op))
+        (step,) = case.steps
+        assert step[1] == (shape[0], 1, 1)
+        stage = record["stages"][
+            "parent" if candidate == "h100_port_parent" else "candidate"
+        ]
+        path = HERE / stage["file"]
+        assert digest(path.read_bytes()) == stage["ttir"]
+        kernel = native.from_file(path, record["options"], record["abi"])
+        if os.getenv("TRITON_ENABLE_SANITIZER", "false").lower() != "true":
+            assert digest(kernel.kernel) == stage["npubin"]
+        indices = [i for i in range(len(step[2])) if i not in step[0].constexprs]
+        assert len(indices) == len(record["abi"])
+        info = dict(
+            name=step[0].__name__, ttir=stage["ttir"], binary=digest(kernel.kernel)
+        )
+        return (
+            case,
+            shape,
+            [info],
+            [native.launcher(kernel, step, dict(runtime_indices=indices))],
+        )
     base = json.loads(
         (HERE / "results" / base_tag / op / f"{index:02}.json").read_text()
     )

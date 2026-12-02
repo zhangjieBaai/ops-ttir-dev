@@ -29,17 +29,37 @@ CANDIDATES = {
 if __name__ == "__main__":
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("ops", nargs="+", choices=CANDIDATES)
+    p.add_argument("--h100-index", type=int, help="check one measured H100-port shape")
+    p.add_argument(
+        "--h100-parent",
+        action="store_true",
+        help="check the prior Ascend candidate at the selected shape",
+    )
     args = p.parse_args()
+    if args.h100_parent and args.h100_index is None:
+        p.error("--h100-parent requires --h100-index")
     for op in args.ops:
-        i = 1 if op == "sum" else 0
+        seed_index = 1 if op == "sum" else 0
+        i = seed_index if args.h100_index is None else args.h100_index
+        if args.h100_index is not None and op not in (
+            "layer_norm",
+            "layer_norm_backward_dx",
+            "norm_quant",
+        ):
+            p.error("--h100-index requires a measured normalization candidate")
         base = "baseline_v3" if op == "logsumexp" else "baseline_v2"
-        source = HERE / "results" / base / op / f"{i:02}.json"
+        source = HERE / "results" / base / op / f"{seed_index:02}.json"
         names = dict.fromkeys(
             s["name"] for s in json.loads(source.read_text())["stages"]
         )
         for name in names:
             for mode in ("memcheck", "racecheck"):
                 root = HERE / "results/sanitizer_v2"
+                candidate = CANDIDATES[op]
+                if args.h100_index is not None:
+                    target_dir = "parent_sanitizer" if args.h100_parent else "sanitizer"
+                    root = HERE / "h100_port" / target_dir / op / f"{i:02}"
+                    candidate = "h100_port_parent" if args.h100_parent else "h100_port"
                 root.mkdir(parents=True, exist_ok=True)
                 stem = f"{op}-{name}-{mode}"
                 dst = root / (stem + ".json")
@@ -62,10 +82,10 @@ if __name__ == "__main__":
                         str(HERE / "replay_case.py"),
                         op,
                         str(i),
-                        CANDIDATES[op],
+                        candidate,
                     ]
                     env["TTIR_REPLAY_BASE"] = base
-                    if op.startswith("layer_norm"):
+                    if op.startswith("layer_norm") or args.h100_index is not None:
                         env["TTIR_REPLAY_ROWS"] = "4"
                     proc = subprocess.run(
                         cmd,

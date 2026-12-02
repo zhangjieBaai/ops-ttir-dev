@@ -2,6 +2,7 @@
 
 import argparse
 import ast
+import json
 import os
 import traceback
 
@@ -29,14 +30,33 @@ def definitions(op, names):
     return namespace
 
 
-def kernels(op, c, variant):
+def kernels(op, c, variant, measured_index=None):
     paths, functions = [], []
     for step in c.steps:
         ck, rec = native.baseline(op, step)
         baseline = native.path_for(op, rec["key"], "baseline")
-        dest = native.path_for(op, rec["key"], variant)
-        ir = (round2 if op == "int4_gemm" else rewrite)(op, baseline.read_text())
-        freeze(dest, ir)
+        if variant == "h100_port":
+            # Use a measured file for this 2048-column tier. Above the widest
+            # measured tier, exercise its runtime fallback on the actual N.
+            n = step[2][7]
+            widths = [shape[1] for shape in cases.MATRIX[op]["shapes"]]
+            index = measured_index
+            if index is None:
+                index = min(
+                    range(len(widths)),
+                    key=lambda i: abs((widths[i] - 1) // 2048 - (n - 1) // 2048),
+                )
+            record = json.loads(
+                (HERE / "h100_port/main" / op / f"{index:02}.json").read_text()
+            )
+            stage = record["stages"]["candidate"]
+            dest = HERE / stage["file"]
+            ir = dest.read_text()
+            assert digest(ir) == stage["ttir"]
+        else:
+            dest = native.path_for(op, rec["key"], variant)
+            ir = (round2 if op == "int4_gemm" else rewrite)(op, baseline.read_text())
+            freeze(dest, ir)
         opt = native.from_file(dest, step[3], rec["abi"])
         functions.append([native.launcher(k, step, rec) for k in (ck, opt)])
         paths.append(
@@ -49,7 +69,7 @@ def kernels(op, c, variant):
     return paths, list(zip(*functions))
 
 
-def check(op, spec, variant, helper):
+def check(op, spec, variant, helper, measured_index=None):
     shape, mode, pad, eps = spec
     c = cases.make(op, shape, cases.load(op))
     if op == "layer_norm":
@@ -87,7 +107,7 @@ def check(op, spec, variant, helper):
             packed.fill_(136)
             z.fill_(8)
     originals = [v.cpu() for v in c.inputs]
-    stages, seq = kernels(op, c, variant)
+    stages, seq = kernels(op, c, variant, measured_index)
     out = dict(stages=stages, checks={})
     if op == "mean":
         ref = originals[0].double().mean(1).half().float()
@@ -141,12 +161,21 @@ def check(op, spec, variant, helper):
 if __name__ == "__main__":
     p = argparse.ArgumentParser()
     p.add_argument("op", choices=["mean", "layer_norm", "int4_gemm"])
+    p.add_argument(
+        "--h100-port",
+        action="store_true",
+        help="check frozen LayerNorm static-unroll candidates",
+    )
     a = p.parse_args()
+    if a.h100_port and a.op != "layer_norm":
+        p.error("--h100-port requires layer_norm")
     op = a.op
     torch.set_num_threads(4)
     torch.manual_seed(42)
     native.init()
     variant = "int4_single" if op == "int4_gemm" else "round1"
+    if a.h100_port:
+        variant = "h100_port"
     helper = definitions(op, {"cases", "prepare", "DISTRIBUTIONS"})
     if op == "mean":
         specs = [
@@ -167,7 +196,8 @@ if __name__ == "__main__":
             for d in ("random", "extreme_nibble", "zero_scale", "zero", "constant")
         ]
     for i, spec in enumerate(specs):
-        dst = HERE / "results/stress_v1" / op / f"{i:03}.json"
+        root = "h100_port/stress" if a.h100_port else "results/stress_v1"
+        dst = HERE / root / op / f"{i:03}.json"
         if dst.exists():
             continue
         try:
@@ -189,3 +219,23 @@ if __name__ == "__main__":
         )
         if i % 15 == 0 or not passed:
             print(op, i, passed, flush=True)
+
+    if a.h100_port:
+        # Force the one-tile file down its runtime fallback just beyond 2048.
+        spec = ([17, 2064], "normal", 16, 1e-5)
+        dst = HERE / "h100_port/fallback" / op / "one_tile.json"
+        if not dst.exists():
+            torch.manual_seed(42)
+            result = check(op, spec, variant, helper, measured_index=0)
+            passed = all(v == "PASS" for v in result["checks"].values())
+            write(
+                dst,
+                dict(
+                    spec=spec,
+                    measured_index=0,
+                    device=os.environ["ASCEND_RT_VISIBLE_DEVICES"],
+                    passed=passed,
+                    **result,
+                ),
+            )
+            print(op, "forced fallback", passed, flush=True)
