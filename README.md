@@ -4,6 +4,8 @@
 
 **For artifact evaluators.** On an idle H100 80 GB HBM3, activate the pinned Python environment and run the first command below, replacing `0` with your GPU index. It compiles and validates the published kernels, measures their device execution, and compares every shape and both operator means with the paper. The CPU-only command reconstructs the published tables from archived samples. [Environment and source provenance](docs/environment.md) · [H100 paper tables](H100/all_report_h100.md)
 
+**H100 实测结果。** 数值对照通过 379/379。全部 379 个逐形状加速比与报告的偏差均小于 5%，各算子几何平均加速比的最大偏差为 0.84%。加入两项绝对时延和计时控制后，严格验收为 321/379。本次回放完整保留了超差及无效控制的形状。[真机验证与逐轮证据](verification/README.md)
+
 ## 在 H100 上复测
 
 用 Git 克隆仓库以保留符号链接，按环境说明准备 Python 3.12、PyTorch 2.12.0+cu130 和官方 Triton 3.7.0。以下命令在一张空闲 GPU 上顺序运行全部 13 项。将 `0` 换成分配给实验的物理卡号。Attention dK/dV 采用报告规定的 1200 MHz SM 锁频，其驱动程序需要该卡的调频权限，结束时恢复自动频率。[环境安装与工具链哈希](docs/environment.md)
