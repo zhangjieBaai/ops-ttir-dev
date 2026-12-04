@@ -2,6 +2,25 @@
 
 **[910C 实验总报告](all_report_910c.md)** 汇总 13 个算子、379 个 shape 的性能和优化方法。[早期五算子报告](all_report_910c_five_ops.md)和[冒烟测试](experiments/smoke/)记录初期验证。
 
+## 复现总报告的最终结果
+
+在仓库根目录运行。使用 Linux、Python 3.12.13、PyTorch 2.10.0、torch_npu 2.10.0.post2、FlagTree 0.7.0（Ascend 提交 `4f14b49a`，Triton 3.5.1）和 Ascend910_9382。原实验使用 CANN 9.0.1 的毕昇编译器与 CANN 9.1.0 运行时。用 `npu-smi info` 选择一个空闲物理设备，加载匹配的 CANN 环境后执行。[环境快照](environment.json)
+
+~~~bash
+ASCEND_RT_VISIBLE_DEVICES=0 python scripts/ascend.py --output-dir ./results/ascend
+~~~
+
+脚本对 13 个算子、379 个形状重建最终候选，包含 Sum 的单阶段融合与两阶段回退、MM 修复基线上的 K=256，以及 Top-K 的局部选择和归并。每个形状先从归档的前一版本执行原始 TTIR 改写，核对生成文件与发表版本的 SHA-256。输出目录须是新位置。附加 `--operator sum` 可仅选择一个算子。仅核对 TTIR 可在装有 Python 3.10+ 的 CPU 主机运行以下命令。
+
+~~~bash
+python scripts/ascend.py --verify-ir --output-dir ./results/ascend-ir
+~~~
+
+- `ir/` 和 `ir.csv` 保存重建的 TTIR 与逐形状、逐阶段的 SHA-256 索引。
+- `measurements.csv` 和 `repeat.csv` 分别对应主测和独立进程复测。两轮都使用各自归档的种子、完整启动序列、数值参考和输出保护区检验。编译产物须符合归档的 npubin 哈希、grid、ABI 和 options。
+- `raw/{main,repeat}/<算子>/<序号>.json` 保存本次执行的准确性、每轮次序和设备时间。各算子的计时协议按原始函数执行，包含对照 graph；A/A 中位数须在 0.97–1.03 内（见 `aa_valid`），运行时版本与设备记录于 `environment.json`。基线及优化耗时各自取轮中位数，每个形状的加速比取配对比例的中位数。报告的算术、几何平均使用主测内 `in_summary=1` 的 349 行。
+- `baseline_kind=previous` 对应报告的 30 个 † 行。LayerNorm dX 和 NormQuant 的宽行原始基线在历史实验中超出片上缓冲区，对照为可运行的前一版本。`baseline_kind=matched` 对应 31 个 MM 形状。
+
 ## 按算子查看实验
 
 每个算子目录提供 `original_triton.py`、`baseline.ttir`、`optimized.ttir` 和 `report.md`。顶层 TTIR 是代表配置。按输入形状查找具体版本、归并等后续阶段以及对应的原始计时，请打开该算子的 `ttir/README.md`。算子专属实验归档在各自的 `tmp/` 下。

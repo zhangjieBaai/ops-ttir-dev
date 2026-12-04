@@ -66,10 +66,10 @@ n=1024。顶层 baseline 展示原两阶段的 stage1，完整基线还要执行
 
    ```diff
    - # 多个CTA各写一个局部和
-   - sum_kernel_1[(num_blocks,)](../X, partial, N, BLOCK, ...)
+   - sum_kernel_1[(num_blocks,)](X, partial, N, BLOCK, ...)
    + # n<=16384：一个CTA覆盖全部输入，但仍输出到partial
-   + sum_kernel_1[(1,)](../X, partial, N, triton.next_power_of_2(N), ...)
-     sum_kernel_2[(1,)](../partial, Y, 1, ...)
+   + sum_kernel_1[(1,)](X, partial, N, triton.next_power_of_2(N), ...)
+     sum_kernel_2[(1,)](partial, Y, 1, ...)
    ```
 
    减少局部结果和第二级归约的数据量，但两个短kernel的启动及调度成本依然存在，因此仅改变第一级归约方式没有得到可靠整体收益。
@@ -77,9 +77,9 @@ n=1024。顶层 baseline 展示原两阶段的 stage1，完整基线还要执行
 2. **直接写出结果并移除第二个kernel。** 累计1.3569×；小输入15点1.8402×；直接配对增量1.3575×。
 
    ```diff
-   - sum_kernel_1[(1,)](../X, partial, N, BLOCK, ...)
-   - sum_kernel_2[(1,)](../partial, Y, 1, ...)
-   + sum_kernel_1[(1,)](../X, Y, N, BLOCK, ...)
+   - sum_kernel_1[(1,)](X, partial, N, BLOCK, ...)
+   - sum_kernel_2[(1,)](partial, Y, 1, ...)
+   + sum_kernel_1[(1,)](X, Y, N, BLOCK, ...)
    ```
 
    第一级已经得到全量和，直接写最终输出即可省去第二次kernel执行与中间结果读写。小输入计算短，移除这次启动/调度的相对收益更突出；n>16384保留原两阶段。

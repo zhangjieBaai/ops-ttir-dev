@@ -3,8 +3,6 @@
 import hashlib
 import json
 import math
-import os
-import re
 import statistics as st
 from pathlib import Path
 
@@ -140,7 +138,7 @@ SPECS = {
         source="官方Triton v3.7.0 `_layer_norm_bwd_dx_fused`的dX计算段提取，"
         "保留两次规约及dX写出。双方都不计算dW/dB或使用梯度锁，不代表完整fused backward。",
         environment="官方Triton3.7.0/H100，FP16 X/DY/W/DX、FP32计算和保存统计量，"
-        "N/stride为16倍数、N≤16384；按next-power-of-two固定5个family配置。30点，3轮20ms。",
+        "N/stride为16倍数、N≤16384；按next-power-of-two固定5个family配置。30点，3轮10ms。",
         methods="\n\n1. 1024/2048宽度组采用已验收的r4_center_maskfold。\n"
         "2. 4096宽度组采用已验收的r4_evict。\n"
         "3. 8192宽度组保留原始基线。\n"
@@ -220,7 +218,7 @@ def load(spec):
 
 
 def write_basics():
-    from complex_suite.report_layout import evidence_path, operator_dir, publish
+    from complex_suite.report_layout import evidence_path, publish
 
     sections, metadata = [], []
     for op, spec in SPECS.items():
@@ -274,17 +272,7 @@ def write_basics():
 
         section = public_section(op, "\n".join(lines))
         sections.append(section)
-        folder = operator_dir(op)
-        local = re.sub(
-            r"\]\(([^)]+)\)",
-            lambda m: (
-                m[0]
-                if m[1].startswith("https://")
-                else "](" + os.path.relpath(ROOT / m[1], folder) + ")"
-            ),
-            section,
-        )
-        publish(op, local)
+        publish(op, section)
         result = dict(
             operator=op,
             evidence_grade=grade,

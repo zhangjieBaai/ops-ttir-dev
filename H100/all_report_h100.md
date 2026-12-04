@@ -683,7 +683,7 @@
 
 来源：官方 Triton v3.7.0 LayerNorm 教程的 dX 计算段，保留两次归约和 dX 写出。基线与优化版都不计算 dW/dB，也不使用梯度累加锁，因此不代表完整融合反向算子的性能。
 
-环境：官方Triton3.7.0/H100，FP16 X/DY/W/DX、FP32计算和保存统计量，N/stride为16倍数、N≤16384；按next-power-of-two固定5个family配置。30点，3轮20ms。预分配CUDA graph设备时间，不含分配、编译和CPU launch。
+环境：官方Triton3.7.0/H100，FP16 X/DY/W/DX、FP32计算和保存统计量，N/stride为16倍数、N≤16384；按next-power-of-two固定5个family配置。30点，3轮10ms。预分配CUDA graph设备时间，不含分配、编译和CPU launch。
 
 **最终平均加速比：算术平均1.038187×，几何平均1.037306×。** 共30个shape，A级证据。
 

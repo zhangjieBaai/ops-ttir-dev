@@ -1,5 +1,7 @@
 """Resolve the original evidence paths recorded inside frozen experiment manifests."""
 
+import os
+import re
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -39,6 +41,15 @@ def evidence_path(relative):
 
 def publish(operator, text):
     folder = operator_dir(operator)
+
+    # Kernel launches in fenced examples also contain the Markdown delimiter "](".
+    def relocate(match):
+        url = match[1]
+        if url is None or url.startswith(("https://", "http://", "#")):
+            return match[0]
+        return "](" + os.path.relpath(ROOT / url, folder) + ")"
+
+    text = re.sub(r"```.*?```|\]\(([^)]+)\)", relocate, text, flags=re.DOTALL)
     intro = folder / "tmp/representative.md.in"
     if intro.is_file():
         title, body = text.split("\n", 1)

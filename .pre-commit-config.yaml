@@ -1,19 +1,9 @@
+# These paths contain archival experiment programs, upstream sources and generated fixtures.
+# Several protocols compare the exact source bytes with the published hash.
 exclude: |
   (?x)^(?:
-    ascend/[^/]+/original_triton\.py$
-    | ascend/(moe_routing|norm_quant)/tmp/scripts/(moe_routing|norm_quant)\.py$
-    | H100/(?:
-      [^/]+/original_triton\.py$
-      | mean/tmp/(scripts/(tutorial|frozen_(extension|heuristics))\.py$|upstream/|setup_attempts/)
-      | (sum|logsumexp)/tmp/scripts/frozen_(extension|heuristics)\.py$
-      | (layer_norm|layer_norm_backward_dx|mm|vector_add|logsumexp|sum)/tmp/scripts/tutorial\.py$
-      | (mm|vector_add|logsumexp|sum)/tmp/upstream/
-      | (int4_gemm|moe_routing|attention_dkdv)/tmp/(scripts/(tutorial|frozen[^/]*)\.py$|upstream/)
-      | (norm_quant|partial_topk)/tmp/scripts/frozen_baseline\.py$
-      | (norm_quant|partial_topk|int4_gemm)/tmp/source_port/source_v1\.py$
-      | moe_routing/tmp/source_port/membership_source_v1\.py$
-      | attention_dkdv/tmp/source_port/frozen_port\.py$
-    )
+    (?:H100|ascend)/[^/]+/(?:tmp/|original_triton\.py$)
+    | ascend/experiments/(?:audit_results/|report_ablation/|round[0-9]|build_all_report_v1\.py$)
   )
 repos:
   - repo: local

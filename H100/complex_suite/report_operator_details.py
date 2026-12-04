@@ -453,13 +453,7 @@ def write_operator(op, evidence=None):
     from complex_suite.report_layout import evidence_path, publish
 
     section, data = render(op, CONFIG[op], evidence)
-    # Sections link from the repository root; standalone reports use relative links.
-    local = re.sub(
-        r"\]\(([^)]+)\)",
-        lambda m: m[0] if m[1].startswith("https://") else "](" + "../" + m[1] + ")",
-        section,
-    )
-    publish(op, local)
+    publish(op, section)
     evidence_path(f"{op}/report_details.json").write_text(
         json.dumps(public_data(data), indent=2, ensure_ascii=False) + "\n"
     )
