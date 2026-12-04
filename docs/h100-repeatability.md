@@ -57,3 +57,24 @@ LayerNorm dX 的 R4 主测对所选 `optimized` 别名直接启动 30 个形状�
 | Residual RMSNorm + INT8 | `results.json` | `98c73c450ad00fbe4b895fe9a4bb8d371c6cdc54d347e1279e3e7b7aecad0fb0` |
 | Attention dK/dV | `benchmark.json` | `ea074de3c87ffb10a58eb51fb1f5d288ee38045bdb22164164376f7f5a8696b9` |
 | Partial Top-K | `results.json` | `535fc5a6d259ddbcfc27c9316206512fff56417bb1cd3313fdf302929fef7a69` |
+
+## 可选的实测频率对照
+
+`python reproduce.py --platform h100 --device original --operator mean --match-recorded-clocks` 在分配的空闲 H100 上运行独立时钟对照。默认回放遵循历史驱动。补充对照按主测 GPU UUID 提取遥测，保留全体样本，以利用率大于零的样本判定运行频率。程序要求有效样本数至少等于矩阵形状数、所有有效样本的 SM 和显存频率分别只有一个取值，然后以该 SM 频率回放并核对显存频率。Mean 和 LogSumExp 使用主测 JSON 中 SHA-256 固定的连续采样 CSV，VarMean 和 Sum 使用主测 JSON 内的时间序列。
+
+| 算子 | 有负载时观测 SM / 显存频率（MHz） | 采样数 / 利用率大于零的采样数 | 补充对照 |
+|---|---|---:|---|
+| Mean | 1830 / 2619 | 1348 / 941 | SM 锁定 1830 |
+| VarMean | 1830 / 2619 | 65 / 64 | SM 锁定 1830 |
+| LogSumExp | 1680、1785、1815、1830 / 2619 | 1356 / 967 | SM 在有负载时变化，沿用原驱动 |
+| Sum | 1830 / 2619 | 432 / 422 | SM 锁定 1830。另有 1 个空闲样本记录 345 MHz |
+| Attention dK/dV | 原驱动锁定 1200 | — | 继续由 Attention 驱动管理 |
+| 其余算子 | — | — | 使用原驱动 |
+
+该对照需要能独占设备并管理 SM 时钟的环境。若所选卡已有外部时钟策略，设置 `TTIR_H100_PRESERVE_SM_LOCK=1` 可保留该策略，仅观测和核对频率。预检时已处于目标 SM 频率也会直接观测。需要设置锁频时使用 `nvidia-smi -lgc`，工作进程结束或抛出异常时使用 `-rgc` 恢复自动 SM 调频。NVML 的 SM 锁频接口提供设置和复位操作，当前路径无法读取或重建任意管理员预设的频率区间。
+
+各算子的时钟决策、原始文件指纹、空闲和有负载采样分布、实际卡 UUID、调频与复位结果，以及本次取得的运行中频率分布记录在 `clocks/<算子>.json`。这一补充对照在 `run.json` 中标记为 `supplemental_recorded_sm`。遥测采用离散采样，读者可在原始文件核对采样间隔和采样期间的设备状态。
+
+上述五项首轮实测、原卡 MoE 以及下列两个频率对照均有逐轮耗时摘录。压缩包中的每个成员对应一次独立测量；索引给出完整原始文件和公开摘录各自的 SHA-256。[逐轮样本](../verification/diagnostics/paired-samples.zip) · [索引](../verification/diagnostics/index.json)
+
+在同一张原卡上，Mean 按自动频率运行时记录到 1980 MHz，30 个形状中 23 个通过三项 ±5% 检查。锁定原测观测到的 1830 MHz 后，29 个通过，几何平均为 1.416179×（论文 1.410628×）。剩余形状 `(64,256,1024)` 的加速比偏高 10.79%。VarMean 按同样方法锁定 1830 MHz 后，三项检查从 24/30 提高到 30/30，几何平均为 1.339941×（论文 1.341165×）。两次补测单独列出；正式矩阵采用原驱动的计时设置。[Mean 逐点对照](../verification/diagnostics/mean-clock-comparison.csv) · [VarMean 逐点对照](../verification/diagnostics/var-mean-clock-comparison.csv) · [VarMean 原测和补测的频率分布](../verification/diagnostics/var-mean-clock.json)

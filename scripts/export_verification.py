@@ -23,7 +23,7 @@ ACCURACY_FILES = (
     "kernel-identities.json",
 )
 SUMMARY_KEYS = """run_id started finished platform mode revision uncommitted_changes device operator_devices jobs
-tolerance status comparison worker_errors""".split()
+tolerance status comparison worker_errors clock_protocol""".split()
 ROOT_FIELDS = set(
     """passed valid aa_passed uncontended seed rounds rep_ms families records checks cases controls aa
 summary failed failures valid_names tolerances refusals_passed kernel_checks""".split()
@@ -364,6 +364,22 @@ def export(run, output):
                 ]:
                     if path.is_file():
                         track(path, read(path), notes="log fingerprint only")
+            if state.get("clock_protocol") == "supplemental_recorded_sm":
+                for op in sorted(OPS):
+                    path = run / "clocks" / (op + ".json")
+                    raw = read(path)
+                    plan = json.loads(raw)
+                    # Keep the policy, actual frequencies and provenance. Device utility
+                    # stdout and exception text may contain installation-specific paths.
+                    for key in list(plan):
+                        if key.endswith("_response") or key == "error":
+                            del plan[key]
+                    add(
+                        path,
+                        raw,
+                        encode(plan),
+                        "recorded clock protocol and measured frequency distribution",
+                    )
         # Rebuild both paper comparisons from this run's measured rows. This
         # verifies the report values, denominators, pass flags and missing points.
         check_dir = Path(temp) / "check"

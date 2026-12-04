@@ -4,14 +4,16 @@
 
 ## NVIDIA H100
 
-原实验使用 Linux x86_64、Python 3.12.3、H100 80GB HBM3（SM90）和 NVIDIA 驱动 580.126.20。隔离环境中 PyTorch 运行时为 `2.12.0+cu130`，PyPI 包版本为 `torch==2.12.0`。上游 Triton 为 3.7.0，NumPy 为 2.5.4。安装清单从保留的原 Python venv 导出，列出本次核验时的直接和传递依赖版本。归档记录的 Triton wheel 内置 ptxas 为 12.8.93，与 PyTorch 的 CUDA 13.0 运行时分别固定。[安装清单](h100-requirements.txt) · [原实验要求](../H100/TTIR_EXPERIMENT_REQUIREMENTS.md) · [设备快照](../H100/mm/tmp/results/runs/autotune_count_20261118T135029Z/environment.json) · [工具链指纹](../H100/attention_dkdv/tmp/results/toolchain.json) · [PyTorch 2.12.0 发行信息](https://pypi.org/project/torch/2.12.0/) · [Triton 3.7.0 发行信息](https://pypi.org/project/triton/3.7.0/)
+原实验使用 Linux x86_64、Python 3.12.3、H100 80GB HBM3（SM90）和 NVIDIA 驱动 580.126.20。隔离环境中 PyTorch 运行时为 `2.12.0+cu130`，PyPI 包版本为 `torch==2.12.0`。上游 Triton 为 3.7.0，NumPy 为 2.5.4。版本清单从原 Python venv 导出。针对 CPython 3.12 和 Linux x86_64，wheel 清单列出 PyPI 对应发行文件的地址和 SHA-256。42 个发行文件合计约 2.80 GB，全部版本及 wheel 标签已与原 venv 核对。已用经 PyPI 哈希核对的本地 wheel 缓存在空的 CPython 3.12 venv 中安装全部 42 项，`pip check` 通过，PyTorch、Triton、NumPy 版本及下列四个编译链文件的哈希与归档一致。
+
+归档记录的 Triton wheel 内置 ptxas 为 12.8.93，与 PyTorch 的 CUDA 13.0 运行时分别固定。[wheel 安装清单](h100-cp312-linux-x86_64-wheels.txt) · [版本清单](h100-requirements.txt) · [原实验要求](../H100/TTIR_EXPERIMENT_REQUIREMENTS.md) · [设备快照](../H100/mm/tmp/results/runs/autotune_count_20261118T135029Z/environment.json) · [工具链指纹](../H100/attention_dkdv/tmp/results/toolchain.json) · [PyTorch 2.12.0 发行信息](https://pypi.org/project/torch/2.12.0/) · [Triton 3.7.0 发行信息](https://pypi.org/project/triton/3.7.0/)
 
 ```bash
 # 在装有上述驱动和 Python 3.12.3 的 H100 节点，从仓库根目录执行
 python3.12 -m venv .venv-h100
 source .venv-h100/bin/activate
 unset PYTHONPATH
-python -m pip install --index-url https://pypi.org/simple -r docs/h100-requirements.txt
+python -m pip install --no-index --require-hashes -r docs/h100-cp312-linux-x86_64-wheels.txt
 python -m pip check
 nvidia-smi --query-gpu=index,name,driver_version,memory.used,utilization.gpu --format=csv
 ```

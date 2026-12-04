@@ -12,6 +12,7 @@ import sys
 import tempfile
 import uuid
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import nullcontext
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -30,7 +31,9 @@ def save(path, data):
     )
 
 
-def run_device_group(operators, platform, devices, env, variable, out):
+def run_device_group(
+    operators, platform, devices, env, variable, out, clock_plans=None
+):
     """Launch each operator in one device group serially; raw files belong to the worker."""
     exits = {}
     for op in operators:
@@ -46,14 +49,30 @@ def run_device_group(operators, platform, devices, env, variable, out):
             "--output-dir",
             str(folder),
         ]
-        with log_path.open("x") as log:
-            result = subprocess.run(
-                cmd,
-                env={**env, variable: devices[op]},
-                cwd=ROOT,
-                stdout=log,
-                stderr=subprocess.STDOUT,
+        clock_context = nullcontext()
+        if clock_plans is not None:
+            from scripts.h100_clocks import apply_clock_plan
+
+            clock_context = apply_clock_plan(
+                clock_plans[op],
+                devices[op],
+                out / "clocks" / f"{op}.json",
+                folder / "raw/main.json",
             )
+        with log_path.open("x") as log:
+            try:
+                with clock_context:
+                    result = subprocess.run(
+                        cmd,
+                        env={**env, variable: devices[op]},
+                        cwd=ROOT,
+                        stdout=log,
+                        stderr=subprocess.STDOUT,
+                    )
+            except (ValueError, OSError, subprocess.SubprocessError) as exc:
+                print(f"Cannot complete replay: {exc}", file=log)
+                exits[op] = 1
+                continue
         if result.returncode:
             exits[op] = result.returncode
             print(
@@ -86,7 +105,7 @@ def main():
     parser.add_argument(
         "--archive-only",
         action="store_true",
-        help="verify both historical reports and regenerate Ascend IR on CPU",
+        help="rebuild the published tables and both platforms' IR on CPU",
     )
     parser.add_argument(
         "--harness-check",
@@ -107,7 +126,17 @@ def main():
         default=1,
         help="with --device original, measure up to this many distinct reserved GPUs concurrently",
     )
+    parser.add_argument(
+        "--match-recorded-clocks",
+        action="store_true",
+        help="supplemental H100 replay using a stable, recorded main-run SM clock when available",
+    )
     args = parser.parse_args()
+    if args.match_recorded_clocks and (
+        args.archive_only or args.harness_check or args.platform == "ascend"
+    ):
+        parser.error("--match-recorded-clocks is an H100 hardware replay option")
+
     if args.jobs < 1 or (args.jobs > 1 and args.device != "original"):
         parser.error(
             "use --jobs N with N >= 1; parallel runs require --device original"
@@ -128,7 +157,9 @@ def main():
     if args.operator and args.operator not in {r["operator"] for r in all_cases}:
         parser.error("unknown operator: " + args.operator)
     env = os.environ.copy()
-    platform = "h100" if args.harness_check else args.platform
+    platform = (
+        "h100" if args.harness_check or args.match_recorded_clocks else args.platform
+    )
     if not __debug__ or env.get("PYTHONOPTIMIZE"):
         parser.error("archive and device validation need Python assertions enabled")
     if not args.archive_only:
@@ -282,6 +313,16 @@ def main():
                 save(out / "run.json", state)
                 print(str(exc), file=sys.stderr)
                 return 1
+        clock_plans = None
+        if args.match_recorded_clocks:
+            from scripts.h100_clocks import clock_plan
+
+            clock_plans = {
+                op: clock_plan(op, [r for r in cases if r["operator"] == op])
+                for op in operators
+            }
+            (out / "clocks").mkdir()
+            state["clock_protocol"] = "supplemental_recorded_sm"
         state["jobs"] = args.jobs
         state["operator_devices"] = devices
         save(out / "run.json", state)
@@ -296,7 +337,14 @@ def main():
         with ThreadPoolExecutor(max_workers=min(args.jobs, len(groups))) as pool:
             workers = [
                 pool.submit(
-                    run_device_group, group, platform, devices, env, variable, out
+                    run_device_group,
+                    group,
+                    platform,
+                    devices,
+                    env,
+                    variable,
+                    out,
+                    clock_plans,
                 )
                 for group in groups
             ]
