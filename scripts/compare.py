@@ -266,7 +266,17 @@ def compare(platform, case_rows, summary_rows, measured_rows, tolerance, output_
     write_csv(out / "summary.csv", SUMMARY_FIELDS, aggregates)
     passed_cases = sum(p["passed"] for p in points)
     passed_ops = sum(a["passed"] for a in aggregates)
+
+    def within(row, metric):
+        delta = row.get("relative_error_" + metric)
+        return delta is not None and delta <= tolerance + 1e-12
+
     return dict(
+        speedups_in_tolerance=sum(within(row, "speedup") for row in points),
+        operator_means_in_tolerance=sum(
+            within(row, "arithmetic_speedup") and within(row, "geometric_speedup")
+            for row in aggregates
+        ),
         passed=passed_ops == len(aggregates) and not extras,
         expected_cases=len(refs),
         measured_cases=len(measured_rows),

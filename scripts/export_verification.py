@@ -12,6 +12,7 @@ import tempfile
 import zipfile
 from pathlib import Path
 
+from compare import compare
 from h100 import BASIC, COMPLEX, shape
 
 OPS = set(BASIC) | set(COMPLEX)
@@ -21,7 +22,7 @@ ACCURACY_FILES = (
     "controls.json",
     "kernel-identities.json",
 )
-SUMMARY_KEYS = """run_id started finished platform mode revision uncommitted_changes device operator_devices
+SUMMARY_KEYS = """run_id started finished platform mode revision uncommitted_changes device operator_devices jobs
 tolerance status comparison worker_errors""".split()
 ROOT_FIELDS = set(
     """passed valid aa_passed uncontended seed rounds rep_ms families records checks cases controls aa
@@ -87,9 +88,10 @@ def project(value, field=""):
     return value
 
 
-def timing_evidence(op, doc):
+def timing_evidence(op, doc, *, partial=False):
     recorded = {}
     selected = []
+    seen = set()
     controls = list(doc.get("controls", doc.get("aa", [])))
     source_key = "points" if op == "attention_dkdv" else "records"
     for pos, r in enumerate(doc[source_key]):
@@ -97,8 +99,25 @@ def timing_evidence(op, doc):
             controls.append(r)
         if op in BASIC and r.get("name", r.get("kernel")) != BASIC[op]:
             continue
+        key = shape(r)
+        if key in seen:
+            raise ValueError(f"{op}: duplicate timing shape {key}")
+        seen.add(key)
         timing = r.get("timing", r)
         pairs = timing.get("pairs", timing.get("samples"))
+        # These two drivers first validate the entire matrix, then checkpoint
+        # a timing block per shape. An interrupted run has some pending records.
+        if partial and op in ("norm_quant", "partial_topk") and pairs is None:
+            selected.append(
+                dict(
+                    shape=key,
+                    source_pointer=f"/{source_key}/{pos}",
+                    status="unmeasured",
+                )
+            )
+            continue
+        if pairs is None:
+            raise ValueError(f"{op}: missing raw timing pairs for {key}")
         times = []
         for pair in pairs:
             if "baseline_us" in pair:
@@ -107,7 +126,6 @@ def timing_evidence(op, doc):
                 arms = pair.get("us", pair.get("times_us"))
                 b, c = arms["baseline"], arms["final"]
             times.append([b, c])
-        key = shape(r)
         selected.append(
             dict(
                 shape=key,
@@ -172,29 +190,15 @@ def export(run, output):
     }
     summary_blob = read(run / "summary.csv")
     comparison_blob = read(run / "comparison.csv")
-    summary = rows(summary_blob)
-    comparison = rows(comparison_blob)
-    if {r["operator"] for r in summary} != OPS or len(summary) != len(OPS):
-        raise ValueError("Missing or repeated operator summaries")
-    expected = {
-        (r["operator"], str(i)) for r in summary for i in range(int(r["total_cases"]))
-    }
-    keys = {(r["operator"], r["case_index"]) for r in comparison}
-    if len(expected) != 379 or not expected.issubset(keys):
-        raise ValueError("Comparison does not cover every report case")
-    if any(r.get("run_id") and r["run_id"] != state["run_id"] for r in comparison):
-        raise ValueError("Comparison contains measurements from another run")
-    # Tables produced by compare.py contain only result/shape/status columns.
-    # Refuse unrecognized free text with filesystem, contact or shell content.
-    for data in [summary, comparison]:
-        for r in data:
-            if any(
-                re.search(r"[/\\@\n\r`$=]", (v or "").replace("A/A", "AA"))
-                for v in r.values()
-            ):
-                raise ValueError(
-                    "Unexpected path or free-form metadata in result tables"
-                )
+    reference = {}
+    for filename in ("cases.csv", "summary.csv"):
+        path = run / "reference" / filename
+        blob = read(path)
+        published = Path(__file__).resolve().parents[1] / "reference" / filename
+        if blob != published.read_bytes():
+            raise ValueError(f"Run reference {filename} differs from published tables")
+        reference[filename] = rows(blob)
+    measured_rows = []
     output.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=output.parent) as temp:
         dest = Path(temp) / "publication"
@@ -264,6 +268,7 @@ def export(run, output):
                         raise ValueError(
                             f"{op}: unexpected free text in measurement table"
                         )
+                    measured_rows.extend(measurements)
                     add(table, blob, blob, "original measurement table")
                 elif op not in errors:
                     raise ValueError(
@@ -296,7 +301,9 @@ def export(run, output):
                         continue
                     blob = read(path)
                     try:
-                        public, timings = timing_evidence(op, json.loads(blob))
+                        public, timings = timing_evidence(
+                            op, json.loads(blob), partial=op in errors
+                        )
                     except (ValueError, KeyError, TypeError):
                         if measurements or op not in errors:
                             raise
@@ -313,23 +320,7 @@ def export(run, output):
                         public,
                         "selected paired microsecond samples [baseline, optimized]; JSON pointers refer to source",
                     )
-                compared = {
-                    r["case_index"]: r
-                    for r in comparison
-                    if r["operator"] == op and r.get("run_id")
-                }
-                if len(compared) != len(measurements):
-                    raise ValueError(f"{op}: comparison/measurement count mismatch")
                 for r in measurements:
-                    result = compared[r["case_index"]]
-                    if json.loads(result["measured_shape"]) != json.loads(
-                        r["shape"]
-                    ) or any(
-                        float(result["measured_" + k]) != float(r[k]) for k in METRICS
-                    ):
-                        raise ValueError(
-                            f"{op}: comparison disagrees with measurement for {r['case_index']}"
-                        )
                     point = tuple(json.loads(r["shape"]))
                     if recorded.get(point) != tuple(
                         float(r[k]) for k in ("baseline_us", "optimized_us", "speedup")
@@ -373,6 +364,32 @@ def export(run, output):
                 ]:
                     if path.is_file():
                         track(path, read(path), notes="log fingerprint only")
+        # Rebuild both paper comparisons from this run's measured rows. This
+        # verifies the report values, denominators, pass flags and missing points.
+        check_dir = Path(temp) / "check"
+        result = compare(
+            "h100",
+            reference["cases.csv"],
+            reference["summary.csv"],
+            measured_rows,
+            state["tolerance"],
+            check_dir,
+        )
+        for filename, original in (
+            ("comparison.csv", comparison_blob),
+            ("summary.csv", summary_blob),
+        ):
+            if (check_dir / filename).read_bytes() != original:
+                raise ValueError(f"{filename} differs from the recomputed comparison")
+        if state["comparison"] != result:
+            raise ValueError("run.json comparison counts differ from measured rows")
+        expected_status = (
+            "matched" if result["passed"] and not errors else "did_not_match"
+        )
+        if state["status"] != expected_status:
+            raise ValueError(
+                "run.json status differs from measured rows and worker exits"
+            )
         (dest / "index.json").write_bytes(
             encode(
                 dict(
@@ -390,7 +407,8 @@ def export(run, output):
             "Unzip evidence.zip to read the operator measurement tables and numerical and timing excerpts. "
             "Each timing pair lists the baseline then the optimized time in microseconds. Compute a median for each "
             "arm and the median of the paired ratios. For MM, repair_main.json overrides repeated shapes in main.json. "
-            "The exporter checks all three values against the operator measurement table.\n\n"
+            "The exporter checks all three values against the operator measurement table, then "
+            "recomputes both CSV comparisons, counts and the exit status using this run's published references.\n\n"
             "index.json identifies each source file and its SHA-256, and the corresponding public member and SHA-256. "
             "Accuracy and timing JSONs are excerpts. Log contents, commands, absolute paths and environment snapshots "
             "are omitted. The worker exit codes and per-shape failures remain in run.json and comparison.csv. "

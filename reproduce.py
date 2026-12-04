@@ -314,20 +314,6 @@ def main():
                 else:
                     measured.extend(rows)
         comparison = compare(platform, cases, summaries, measured, args.tolerance, out)
-        points = read_rows(out / "comparison.csv")
-        averages = read_rows(out / "summary.csv")
-
-        def within(row, metric):
-            delta = row.get("relative_error_" + metric)
-            return bool(delta) and float(delta) <= args.tolerance + 1e-12
-
-        comparison["speedups_in_tolerance"] = sum(
-            within(row, "speedup") for row in points
-        )
-        comparison["operator_means_in_tolerance"] = sum(
-            within(row, "arithmetic_speedup") and within(row, "geometric_speedup")
-            for row in averages
-        )
         print(
             f"Per-shape agreement within {args.tolerance:.1%}: "
             f"{comparison['passed_cases']}/{comparison['expected_cases']}."

@@ -12,7 +12,7 @@
 python reproduce.py --platform h100 --device 0
 ```
 
-若在论文实验使用的同一台 H100 节点上，且已分配对应的空闲设备，可用 `--device original`。入口从主测证据解析各算子的物理 GPU UUID，按原卡执行；在其他 H100 节点使用本机分配的卡号。部分算子的绝对时延对卡位敏感，例如归档中的 Partial Top-K 独立复测与主测相差约 7%。[原卡与独立复测记录](docs/h100-repeatability.md)
+若在论文实验使用的同一台 H100 节点上，且已分配对应的空闲设备，可用 `--device original`。入口从主测证据解析各算子的物理 GPU UUID，按原卡执行。在多张原卡均空闲时，可加 `--jobs 7` 并行使用不同物理卡，每张卡的算子仍按顺序运行。在其他 H100 节点使用本机分配的卡号。部分算子的绝对时延对卡位敏感，例如归档中的 Partial Top-K 独立复测与主测相差约 7%。[原卡与独立复测记录](docs/h100-repeatability.md)
 
 单独复测一个算子可加 `--operator layer_norm`。用 `--output-dir /path/to/new-run` 指定新目录。默认将结果写入 `runs/<时间戳>-<唯一后缀>/`。
 
@@ -42,6 +42,8 @@ python reproduce.py --archive-only
 git clone https://github.com/zhangjieBaai/ttir-harness.git ../ttir-harness
 python reproduce.py --device 0 --harness-check ../ttir-harness
 ```
+
+本次独立回放在 N=1024 和 N=15872 分别取得 **3.184403×** 和 **1.174803×**，与对应论文加速比相差 +0.42% 和 +0.63%。[逐点对照和原始计时](verification/h100-harness/paper_comparison.csv) · [留出回放摘要](verification/h100-harness/summary.json)
 
 入口从 checkout 中读取修订 `857b0b9f418a024074e0c9973fb8057944f74779`，保留候选哈希、CPU 参考结果、留出种子 1091 的配对计时和与论文两行的差值。自动搜索和评测协议见配套仓库。[TTIR Harness](https://github.com/zhangjieBaai/ttir-harness/tree/857b0b9f418a024074e0c9973fb8057944f74779) · [两点实验协议](https://github.com/zhangjieBaai/ttir-harness/blob/857b0b9f418a024074e0c9973fb8057944f74779/docs/evaluation.md)
 
