@@ -40,6 +40,14 @@
 
 [总报告](all_report_h100.md)按13项实验分别展开，覆盖379个shape。每个shape统一只列基线时间、优化时间、加速比三项性能数据，并保留基线来源、优化方法增益和最终算术/几何平均。详细数据见[CSV](complex_suite/operator_details.csv)和[JSON](complex_suite/operator_details_summary.json)。
 
+## 从论文附录复测设备性能
+
+在仓库根目录按[环境说明](../docs/environment.md)准备 Python 3.12 独立虚拟环境、官方 Triton 3.7.0、PyTorch 2.12.0+cu130，并在空闲的 NVIDIA H100 80GB HBM3（SXM）上运行根入口。单算子和全平台的命令见[仓库首页](../README.md)。正式计时会重编冻结 TTIR，在预分配输入输出上先核对数值，再执行报告对应的 CUDA graph 计时。每个 shape 的加速比取各轮配对比值的中位数。复测输出单独保存，包含验证记录、原始计时、A/A 控制以及与报告的逐行比较。
+
+八个基础算子保留原主测的轮数、随机种子和对照候选。LayerNorm dX 原始记录为 3 轮、每次 10 ms。MM 逐配置使用匹配 ABI 的基线及 `host_pid`，复跑完整 31 点和原先固定的修补子集，再按原规则替换该子集。VarMean 的 A/A 和双重启动对照独立运行三种代表形状，复现入口对两组几何平均分别使用以 1 和 0.5 为中心的 3% 相对误差。Sum 对小输入核对实际单阶段路径，对大输入核对两个 kernel 的顺序。每个复杂算子用报告的最终版消融主测驱动。冻结路径之外的候选搜索过程见各算子历史记录。
+
+设备工作进程从本次导出的 `h100-ir/ttir/` 读取已重建文件，以 SHA256 匹配并物化为临时实验目录中的启动路径和同内容别名。基础算子的 `raw/kernel-identities.json` 记录每个 shape 实际执行的基线、候选各阶段的输入 TTIR SHA256、完整 cubin SHA256 和 ELF 可执行节 SHA256。仓库[原机器指令摘要](executable-sections.json)以报告里的 117 个原始 cubin SHA256 为键，[对应 ELF](../reference/h100-basic-cubins.zip)可直接审计；新编译核对每个输入与每个可执行节。带行信息的 PTX 经 ptxas 汇编时会把源码文件大小、修改时间写进 DWARF，因此移动目录可能改变整个 ELF 的哈希。公开入口以临时工作目录恢复历史相对结构，在源码编译时映射历史调试路径。Python 源码、TTIR 及报告原始样本保留在归档位置。
+
 ## 复现归档实验
 
 报告生成器从已归档的配对样本重建总报告。从仓库根目录运行以下命令。

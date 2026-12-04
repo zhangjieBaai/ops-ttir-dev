@@ -31,3 +31,6 @@ __pycache__/
 /H100/norm_quant/tmp/multiround/**/artifacts/
 /H100/attention_dkdv/tmp/multiround/**/artifacts/
 /H100/partial_topk/tmp/multiround/**/artifacts/
+
+# Independent hardware measurements and regenerated IR from reproduce.py
+/runs/
